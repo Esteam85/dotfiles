@@ -1,0 +1,21 @@
+#NVM
+export NVM_DIR=~/.nvm
+
+# GOLANG COMPANY
+export GOPRIVATE="github.example.com/*"
+export GONOPROXY="github.example.com/*"
+export GONOSUMDB="github.example.com/*"
+#export HTTP_PROXY="http://sysproxy.wal-mart.com:8080"
+#export HTTPS_PROXY="http://sysproxy.wal-mart.com:8080"
+
+#GOLANG
+export PATH=/usr/local/go/bin:$PATH
+export GOPATH=~/go
+export GOBIN=$GOPATH/bin
+
+#COMPANY
+export tool_BIN=$HOME/.tool/bin
+export PATH="${PATH}:${tool_BIN}"
+
+#wic
+export PROJECT_PATH=$PWD

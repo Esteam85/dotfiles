@@ -10,8 +10,11 @@ export GONOSUMDB="github.example.com/*"
 
 #GOLANG
 export PATH=/usr/local/go/bin:$PATH
+
+#GOLANG
 export GOPATH=~/go
 export GOBIN=$GOPATH/bin
+export PATH=$GOBIN:$GOPATH:$PATH
 
 #COMPANY
 export tool_BIN=$HOME/.tool/bin

@@ -21,7 +21,7 @@ export tool_BIN=$HOME/.tool/bin
 export PATH="${PATH}:${tool_BIN}"
 
 #wic
-export PROJECT_PATH=$PWD
+export PROJECT_PATH=$HOME/Develop/wic/wic-backend
 export WIC_REPOS=$HOME/Develop/wic
 
 #NAVI

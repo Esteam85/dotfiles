@@ -35,11 +35,28 @@ zle -N _reverse_search
 bindkey '^r' _reverse_search
 
 
-#oh-my-zsh
-source $ZSH/oh-my-zsh.sh
-test -e "${HOME}/.iterm2_shell_integration.zsh" && source "${HOME}/.iterm2_shell_integration.zsh"
+# OpenSSL
+export LDFLAGS="-L$(brew --prefix openssl)/lib"
+export CPPFLAGS="-I$(brew --prefix openssl)/include"
+export PYTHON_CONFIGURE_OPTS="--with-openssl=$(brew --prefix openssl)"
 
+export RANGER_toolx_LOCATION=$HOME/.toolx
+export RANGER_toolx_VENV_LOCATION=$HOME/.toolx/toolx_venv 
+declare toolx_BIN_LOCATION="$HOME/.toolx/toolx_venv/bin"
+export PATH="$PATH:$toolx_BIN_LOCATION"
 
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
 export SDKMAN_DIR="$HOME/.sdkman"
 [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
+
+# Go private for work
+export GOPRIVATE=github.com/company/*,github.com/company-src/*
+export GONOSUMDB=github.com/company/*,github.com/company-src/*export RANGER_toolx_LOCATION=$HOME/.toolx #Added by toolx CLI
+export RANGER_toolx_VENV_LOCATION=$HOME/.toolx/toolx_venv 
+
+# Added by toolxcli:
+export PATH="$HOME/.toolx/toolx_venv/bin:$PATH" # Added by toolxcli
+
+#oh-my-zsh
+source $ZSH/oh-my-zsh.sh
+test -e "${HOME}/.iterm2_shell_integration.zsh" && source "${HOME}/.iterm2_shell_integration.zsh"

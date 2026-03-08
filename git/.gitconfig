@@ -20,3 +20,5 @@
 
 [commit]
   gpgsign = true
+[core]
+	hooksPath = $HOME/.config/git/hooks

@@ -1,24 +1,17 @@
-# This is Git's per-user configuration file.
 [user]
-  signingkey = $HOME/.ssh/id_ed25519_company-src.pub
-	name = esteam
-	email = work@example.com
+  name = Esteban Contreras Tapia
+  email = contacto@econtreras.net
+
 [init]
-	defaultBranch = main
+  defaultBranch = main
+
 [url "git@github.com:"]
-	insteadOf = git://github.com/
-	insteadOf = https://github.com//
-	insteadOf = https://github.com/
-[url "git@github.com-emu:company-src/"]
-	insteadOf = https://github.com/company-src/
-	insteadOf = git@github.com:company-src/
+  insteadOf = https://github.com/
+  insteadOf = git://github.com/
+  insteadOf = https://github.com//
+
 [url "ssh://git@github.com/"]
-    insteadOf = https://github.com/
+  insteadOf = https://github.com/
 
-[gpg]
-  format = ssh
-
-[commit]
-  gpgsign = true
-[core]
-	hooksPath = $HOME/.config/git/hooks
+[include]
+  path = ~/.gitconfig-work

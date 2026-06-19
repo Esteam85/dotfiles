@@ -1,6 +1,7 @@
 [user]
   name = Esteban Contreras Tapia
-  email = contacto@econtreras.net
+	email = work@example.com
+	signingkey = $HOME/.ssh/work.pub
 
 [init]
   defaultBranch = main
@@ -13,5 +14,13 @@
 [url "ssh://git@github.com/"]
   insteadOf = https://github.com/
 
-[include]
+[includeIf "gitdir:~/Development/work/"]
   path = ~/.gitconfig-work
+[core]
+	hooksPath = $HOME/.config/git/hooks
+	symlinks = false
+[gpg "ssh"]
+	allowedSignersFile = $HOME/.ssh/allowed_signers
+[trace2]
+	eventTarget = af_unix:stream:$HOME/.git-ai/internal/daemon/trace2.sock
+	eventNesting = 10

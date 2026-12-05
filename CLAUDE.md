@@ -12,6 +12,7 @@ and released with semver tags. Read this before changing anything.
 | `lib/steps.sh` | Install steps (`ALL_STEPS`). Each one is idempotent |
 | `lib/links.sh` + `symlinks/links.txt` | Symlink manifest: `repo/path -> $HOME/dest` |
 | `lib/secrets.sh` + `profiles/*/secrets.txt` | SSH keys and `~/.*.local` from Bitwarden (personal) / 1Password (work) |
+| `lib/drift.sh` | `dot drift`: installed-but-undeclared packages/extensions and the reverse |
 | `bootstrap.sh` | `curl … \| bash` entry point for a brand-new Mac |
 | `install.sh` | Backwards-compatible alias of `dot install` |
 | `shell/zsh/.zshenv` `.zprofile` `.zshrc` | zsh entry points (vars / PATH / interactive) |
@@ -51,6 +52,8 @@ and released with semver tags. Read this before changing anything.
 - The TUI parses the CLI's output by the prefixes in `lib/common.sh` (`💪 ✅ ⚠️ ❌`):
   keep using `step/ok/warn/err/info` and `dot status --porcelain` keys stable.
 - `bin/dot` must `exit` inside `main`: `dot migrate` rewrites the file while it runs.
+- Doctor checks that fail end in `(fix: <command>)` (`check --fix "<command>" …`): the TUI
+  turns them into one-key remedies, so give every new check a fix when one exists.
 
 ## Verify before finishing
 ```sh

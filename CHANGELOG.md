@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 Conventional Commits by `dot release`.
 
 
+
+## [v1.2.0](https://github.com/Esteam85/dotfiles/compare/v1.1.0...HEAD) (2026-12-05)
+
+### Features
+
+* **tui:** add a Secretos screen and run vault prompts in the terminal
+([055ae78](https://github.com/Esteam85/dotfiles/commit/055ae786c1a576a14275c31aeed23e8701d11317))
+* **secrets:** restore SSH keys and ~/.*.local from Bitwarden or 1Password
+([a4fcf74](https://github.com/Esteam85/dotfiles/commit/a4fcf745071f7fb41d5bff3ee96bad709d42c520))
+
+### Fixes
+
+* **brew:** replace the disabled rar cask with unar
+([dec27a8](https://github.com/Esteam85/dotfiles/commit/dec27a80b4feda3bedefba2a3c600e56b0e95432))
+* **brew:** drop the kindle cask, removed from Homebrew
+([76d783a](https://github.com/Esteam85/dotfiles/commit/76d783aa32e458aa2247b9efdbbd43d0e974116d))
+* **bootstrap:** brace variables followed by non-ASCII text
+([580637a](https://github.com/Esteam85/dotfiles/commit/580637abf1dd5b0c76f3c486560ab764d816ba68))
+* **brew:** trust the Brewfiles' taps and replace removed formulae
+([e43d378](https://github.com/Esteam85/dotfiles/commit/e43d37881ab6d391623814d0883e7b03bee2d8d7))
+
 ## [v1.1.0](https://github.com/Esteam85/dotfiles/compare/v1.0.0...HEAD) (2026-12-05)
 
 ### Features

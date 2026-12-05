@@ -1,0 +1,324 @@
+#!/usr/bin/env bash
+# dot: install, update, diagnose and release these dotfiles.
+# Run `dot help` for usage.
+set -euo pipefail
+
+DOTFILES_PATH="${DOTFILES_PATH:-$HOME/.dotfiles}"
+# shellcheck source=lib/common.sh
+source "$DOTFILES_PATH/lib/common.sh"
+# shellcheck source=lib/steps.sh
+source "$DOTFILES_PATH/lib/steps.sh"
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
+
+usage() {
+  cat <<EOF
+${C_BOLD}dot${C_RESET} v$(dotfiles_version): dotfiles manager
+
+${C_BOLD}Usage${C_RESET}
+  dot install [step...]      Fresh Mac setup (all steps, or only the ones given)
+  dot update                 Pull the latest version and re-apply (safe to run anytime)
+  dot doctor [--ai]          Check the setup; --ai asks Claude to explain and fix problems
+  dot link                   Only (re)create the symlinks
+  dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
+  dot check [--quiet]        Is a newer release published on GitHub?
+  dot version                Show the installed version
+  dot release [auto|patch|minor|major] [--push]
+                             Bump VERSION + CHANGELOG, commit and tag (semver)
+  dot ai [prompt]            Open Claude Code inside the dotfiles repo
+  dot edit                   Open the repo in your editor
+
+${C_BOLD}Options${C_RESET}
+  -n, --dry-run              Print what would change without changing anything
+  --skip a,b                 Skip steps during install (e.g. --skip macos,colima)
+
+${C_BOLD}Steps${C_RESET}
+  ${ALL_STEPS[*]}
+EOF
+}
+
+# ---------------------------------------------------------------- commands ---
+
+cmd_install() {
+  local steps=() skip=""
+  while (($#)); do
+    case "$1" in
+      --skip) skip="${2:-}"; shift ;;
+      --skip=*) skip="${1#*=}" ;;
+      *) steps+=("$1") ;;
+    esac
+    shift
+  done
+  ((${#steps[@]})) || steps=("${ALL_STEPS[@]}")
+  if [[ -n "$skip" ]]; then
+    local s keep=()
+    for s in "${steps[@]}"; do [[ ",$skip," == *",$s,"* ]] || keep+=("$s"); done
+    steps=("${keep[@]}")
+  fi
+
+  is_macos || warn "These dotfiles target macOS; continuing anyway."
+  printf '%s🚀 dotfiles v%s: %s%s\n' "$C_BOLD" "$(dotfiles_version)" "${steps[*]}" "$C_RESET"
+  save_profile "$(dotfiles_profile)"
+  info "profile: $(dotfiles_profile)"
+  DOT_MODE=install run_steps "${steps[@]}"
+
+  printf '\n%s🥳 Done.%s Open a new terminal (or run: exec zsh). Run %sdot doctor%s to verify.\n' \
+    "$C_GREEN$C_BOLD" "$C_RESET" "$C_BOLD" "$C_RESET"
+  [[ " ${steps[*]} " == *" macos "* ]] && info "Some macOS defaults only apply after logging out."
+  return 0
+}
+
+cmd_update() {
+  cd "$DOTFILES_PATH"
+  local old new branch
+  old="$(dotfiles_version)"
+  branch="$(git branch --show-current)"
+
+  step "Pulling latest dotfiles"
+  if [[ "$branch" == main ]]; then
+    run git pull --rebase --autostash origin main
+  else
+    warn "On branch '$branch', not main: skipping pull (only fetching tags)."
+    run git fetch --tags --quiet
+  fi
+
+  save_profile "$(dotfiles_profile)"
+  DOT_MODE=update run_steps submodules omz bundle link vscode
+  new="$(dotfiles_version)"
+  rm -f "$CACHE_DIR/update-available"
+
+  if [[ "$old" != "$new" ]]; then
+    printf '\n%s🆙 v%s → v%s%s\n' "$C_GREEN$C_BOLD" "$old" "$new" "$C_RESET"
+    changelog_between "$old" "$new"
+  else
+    printf '\n%s✅ Already on the latest version (v%s)%s\n' "$C_GREEN" "$new" "$C_RESET"
+  fi
+  info "Run 'exec zsh' to reload the shell."
+}
+
+# Prints the CHANGELOG sections newer than $1 up to $2.
+changelog_between() {
+  awk -v old="$1" '
+    /^## / { if (index($0, "[" old "]") || index($0, "v" old " ") || $0 ~ ("v" old "$")) exit; p = 1 }
+    p { print "   " $0 }
+  ' "$DOTFILES_PATH/CHANGELOG.md" | head -60
+}
+
+latest_remote_version() {
+  git -C "$DOTFILES_PATH" ls-remote --tags --refs origin 'v*' 2>/dev/null \
+    | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+}
+
+version_gt() { # version_gt a b: true when a > b
+  [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$1" ]]
+}
+
+cmd_check() {
+  local quiet=0 latest cur
+  [[ "${1:-}" == --quiet ]] && quiet=1
+  mkdir -p "$CACHE_DIR"
+  date +%s >"$CACHE_DIR/last-check"
+  cur="$(dotfiles_version)"
+  latest="$(latest_remote_version || true)"
+  if [[ -n "$latest" ]] && version_gt "$latest" "$cur"; then
+    echo "$latest" >"$CACHE_DIR/update-available"
+    ((quiet)) || printf '🆕 dotfiles v%s is available (you have v%s). Run: dot update\n' "$latest" "$cur"
+  else
+    rm -f "$CACHE_DIR/update-available"
+    ((quiet)) || ok "Up to date (v$cur)"
+  fi
+}
+
+cmd_version() {
+  local describe
+  describe="$(git -C "$DOTFILES_PATH" describe --tags --always --dirty 2>/dev/null || echo unknown)"
+  echo "dotfiles v$(dotfiles_version) ($describe)"
+}
+
+cmd_profile() {
+  local current
+  current="$(dotfiles_profile)"
+  if (($# == 0)); then
+    echo "Profile: $current"
+    info "available: $(profiles_list)"
+    return
+  fi
+  DOTFILES_PROFILE="" save_profile "$1"
+  export DOTFILES_PROFILE="$1"
+  run_steps link
+  info "Install the profile's packages with: dot install bundle"
+  ok "Profile is now '$1'. Open a new terminal (exec zsh)."
+}
+
+cmd_link() {
+  run_steps link
+}
+
+cmd_doctor() {
+  local use_ai=0
+  [[ "${1:-}" == --ai ]] && use_ai=1
+  if ((use_ai)); then
+    has claude || die "Claude Code is not installed (brew install --cask claude-code)"
+    local report
+    report="$(cmd_doctor 2>&1 || true)"
+    printf '%s\n' "$report"
+    step "Asking Claude for a diagnosis"
+    cd "$DOTFILES_PATH"
+    claude -p "Here is the output of 'dot doctor' for my dotfiles repo (read CLAUDE.md for context). \
+Explain each ❌ and ⚠️ in Spanish, from most to least important, and give the exact command to fix each one. \
+Do not change any files.
+
+$report"
+    return
+  fi
+
+  local fails=0
+  check() { # check <description> <command...>
+    local desc="$1"; shift
+    if "$@" >/dev/null 2>&1; then ok "$desc"; else err "$desc"; fails=$((fails + 1)); fi
+  }
+  soft() { # like check, but only warns
+    local desc="$1"; shift
+    if "$@" >/dev/null 2>&1; then ok "$desc"; else warn "$desc"; fi
+  }
+
+  step "System"
+  soft "macOS ($(sw_vers -productVersion 2>/dev/null || uname -s), $(uname -m))" is_macos
+  check "Xcode Command Line Tools" xcode-select -p
+  check "Homebrew on PATH" has brew
+  check "zsh is the login shell" test "$(basename "${SHELL:-}")" = zsh
+
+  step "Repo"
+  cmd_version
+  info "profile: $(dotfiles_profile)"
+  check "Repo at $DOTFILES_PATH" test -d "$DOTFILES_PATH/.git"
+  soft "No uncommitted changes" test -z "$(git -C "$DOTFILES_PATH" status --porcelain)"
+  soft "Submodules checked out" test -z "$(git -C "$DOTFILES_PATH" submodule status | grep '^[-+]')"
+  local latest
+  latest="$(latest_remote_version || true)"
+  if [[ -n "$latest" ]] && version_gt "$latest" "$(dotfiles_version)"; then
+    warn "v$latest is available: dot update"
+  else
+    ok "Latest published version"
+  fi
+
+  step "Symlinks"
+  # shellcheck source=lib/links.sh
+  source "$DOTFILES_PATH/lib/links.sh"
+  links_check || fails=$((fails + 1))
+
+  step "Shell"
+  check "Oh My Zsh installed" test -d "${ZSH:-$HOME/.oh-my-zsh}"
+  check ".zshrc loads without errors" zsh -i -c exit
+  if has brew; then
+    soft "Brewfile satisfied (dot install bundle)" brew bundle check --no-upgrade --file="$DOTFILES_PATH/mac/brew/Brewfile"
+  fi
+
+  step "Git & GitHub"
+  local key
+  key="$(cd "$HOME" && git config user.signingkey || true)"
+  key="${key/#\~/$HOME}"
+  check "Signing key ${key/#$HOME/~} exists" test -f "$key"
+  check "Commit signing works" sh -c 'echo test | ssh-keygen -Y sign -f "$1" -n git >/dev/null' _ "$key"
+  soft "GitHub CLI logged in (gh auth login)" gh auth status
+
+  step "AI"
+  soft "Claude Code installed" has claude
+  soft "Claude settings managed by dotfiles" test -L "$HOME/.claude/settings.json"
+
+  echo
+  if ((fails)); then
+    err "$fails check(s) failed. Try: dot doctor --ai"
+    return 1
+  fi
+  ok "All good"
+}
+
+cmd_release() {
+  local level="auto" push=0
+  while (($#)); do
+    case "$1" in
+      --push) push=1 ;;
+      auto | patch | minor | major) level="$1" ;;
+      *) die "Unknown release argument: $1" ;;
+    esac
+    shift
+  done
+  cd "$DOTFILES_PATH"
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "Commit or stash your changes first."
+  [[ "$(git branch --show-current)" == main ]] || die "Releases are cut from main."
+  run git fetch --tags --quiet origin || true
+
+  local cur next major minor patch
+  cur="$(dotfiles_version)"
+  IFS=. read -r major minor patch <<<"$cur"
+  case "$level" in
+    major) next="$((major + 1)).0.0" ;;
+    minor) next="$major.$((minor + 1)).0" ;;
+    patch) next="$major.$minor.$((patch + 1))" ;;
+    auto)
+      has convco || die "convco is needed for 'auto' (brew install convco/formulae/convco), or pass patch|minor|major"
+      next="$(convco version --bump)"; next="${next#v}" ;;
+  esac
+  [[ "$next" != "$cur" ]] || die "No releasable commits since v$cur (use feat:/fix: commits, or pass patch|minor|major)."
+  git rev-parse -q --verify "refs/tags/v$next" >/dev/null && die "Tag v$next already exists."
+
+  step "Releasing v$cur → v$next"
+  local section
+  if has convco; then
+    section="$(convco changelog --unreleased "v$next" --max-versions 1 2>/dev/null | sed '/^# /d')"
+  else
+    section="## v$next ($(date +%Y-%m-%d))"$'\n\n'"$(git log --format='- %s' "v$cur..HEAD")"
+  fi
+  printf '%s\n' "$section"
+
+  if [[ "$DRY_RUN" == 1 ]]; then info "[dry-run] would write VERSION, CHANGELOG.md, commit and tag v$next"; return; fi
+  echo "$next" >VERSION
+  { sed -n '1,/^## /{/^## /!p;}' CHANGELOG.md; printf '%s\n\n' "$section"; sed -n '/^## /,$p' CHANGELOG.md; } >CHANGELOG.md.tmp
+  mv CHANGELOG.md.tmp CHANGELOG.md
+  git add VERSION CHANGELOG.md
+  git commit -m "chore(release): v$next"
+  git tag -a "v$next" -m "v$next"
+  ok "Tagged v$next"
+  if ((push)); then
+    git push origin main --follow-tags
+    ok "Pushed. GitHub Actions will publish the release."
+  else
+    info "Publish it with: git push origin main --follow-tags"
+  fi
+}
+
+cmd_ai() {
+  has claude || die "Claude Code is not installed (brew install --cask claude-code)"
+  cd "$DOTFILES_PATH"
+  if (($#)); then exec claude "$*"; else exec claude; fi
+}
+
+cmd_edit() {
+  cd "$DOTFILES_PATH"
+  if has code; then exec code .; else exec "${EDITOR:-vi}" .; fi
+}
+
+# -------------------------------------------------------------------- main ---
+
+main() {
+  local args=()
+  while (($#)); do
+    case "$1" in
+      -n | --dry-run) DRY_RUN=1 ;;
+      *) args+=("$1") ;;
+    esac
+    shift
+  done
+  set -- "${args[@]+"${args[@]}"}"
+  local cmd="${1:-help}"
+  (($#)) && shift
+  case "$cmd" in
+    install | update | doctor | link | profile | check | version | release | ai | edit) "cmd_$cmd" "$@" ;;
+    -v | --version) cmd_version ;;
+    help | -h | --help) usage ;;
+    *) err "Unknown command: $cmd"; usage; exit 1 ;;
+  esac
+}
+
+main "$@"

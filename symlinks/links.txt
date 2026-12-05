@@ -1,0 +1,16 @@
+# Symlink manifest, shared by every Mac: <path in repo>  ->  <destination>
+# $HOME and $PROFILE are expanded. Machine-specific links go in
+# profiles/<profile>/links.txt. `dot link` moves anything already at the
+# destination to <dest>.backup.<timestamp>, so nothing is ever deleted.
+
+shell/zsh/.zshenv                 -> $HOME/.zshenv
+shell/zsh/.zprofile               -> $HOME/.zprofile
+shell/zsh/.zshrc                  -> $HOME/.zshrc
+git/.gitconfig                    -> $HOME/.gitconfig
+git/ignore                        -> $HOME/.config/git/ignore
+profiles/$PROFILE/gitconfig       -> $HOME/.config/dotfiles/profile.gitconfig
+mac/iterm2/.hushlogin             -> $HOME/.hushlogin
+mac/aerospace/.aerospace.toml     -> $HOME/.aerospace.toml
+mac/Rocket/rocket.db              -> $HOME/Library/Application Support/Rocket/rocket.db
+ides/vscode/settings.json         -> $HOME/Library/Application Support/Code/User/settings.json
+claude/CLAUDE.md                  -> $HOME/.claude/CLAUDE.md

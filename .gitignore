@@ -1,3 +1,4 @@
-/.idea
 .DS_Store
-git/.gitconfig-work
+/.idea
+# Personal Claude Code overrides for this repo
+/.claude/settings.local.json

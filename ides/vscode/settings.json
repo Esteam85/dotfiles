@@ -24,6 +24,10 @@
     "editor.defaultFormatter": "vscode.json-language-features"
   },
   "git.openRepositoryInParentFolders": "always",
-  "git.path": "$HOME/.git-ai/bin/git",
+  "git.path": [
+    "$HOME/.git-ai/bin/git",
+    "/opt/homebrew/bin/git",
+    "/usr/bin/git"
+  ],
   "chat.useHooks": true
 }

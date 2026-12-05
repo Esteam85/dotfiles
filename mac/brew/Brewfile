@@ -1,48 +1,90 @@
+# Shared by every Mac. Curated by hand: only top-level tools, never
+# `brew bundle dump`. Machine-specific packages: profiles/<profile>/Brewfile.
+# Applied by `dot install bundle` / `dot update`. See what is installed but
+# missing here with `export_apps`.
+
 tap "convco/formulae"
-tap "homebrew/bundle"
-tap "homebrew/services"
-brew "duti"
-brew "ccat"
-brew "colima"
-brew "docker"
-brew "docker-compose"
-brew "docker-credential-helper"
-brew "libgit2"
-brew "fnm"
-brew "fzf"
-brew "libavif"
-brew "gd"
+tap "gentleman-programming/tap"
+
+# --- Shell & CLI essentials ---------------------------------------------------
 brew "git"
+brew "gh"
+brew "eza"
+brew "fzf"
+brew "zoxide"
+brew "ripgrep"
+brew "fd"
+brew "jq"
+brew "tldr"
 brew "gnu-sed"
+brew "ccat"
+brew "pygments"            # used by the OMZ colorize plugin
+brew "telnet"
+brew "defaultbrowser"      # used by mac/macos.sh
+brew "duti"                # default apps per extension (mac/duti)
+
+# --- AI -----------------------------------------------------------------------
+cask "claude-code"         # `claude`, used by dot ai / ask / aic / Ctrl+G
+cask "claude"              # Claude desktop app
+brew "opencode"
+brew "gentleman-programming/tap/gga"
+
+# --- Dotfiles tooling (semver, conventional commits, lint) --------------------
+brew "convco/formulae/convco"
+brew "commitlint"
+brew "pre-commit"
+brew "shellcheck"
+
+# --- Languages ----------------------------------------------------------------
 brew "go"
 brew "golangci-lint"
-brew "netpbm"
-brew "gts"
-brew "harfbuzz"
-brew "graphviz"
-brew "libzip"
 brew "mockery"
-brew "nvm"
+brew "protoc-gen-go"
+brew "protoc-gen-gogofaster"
+brew "fnm"                 # Node versions (replaces nvm)
+brew "yarn"
+brew "vite"
 brew "virtualenv"
-brew "pre-commit"
-brew "pyenv"
-brew "pygments"
-brew "tldr"
-brew "eza"
-brew "convco/formulae/convco"
-brew "pre-commit"
-brew "golangci-lint"
-brew "commitlint"
-cask "contexts"
-cask "discord"
-cask "elgato-stream-deck"
+
+# --- Containers & cloud -------------------------------------------------------
+brew "colima"
+brew "docker"
+brew "docker-buildx"
+brew "docker-compose"
+brew "docker-credential-helper"
+
+# --- Docs & files -------------------------------------------------------------
+brew "graphviz"
+brew "poppler"
+brew "qpdf"
+
+# --- Apps ---------------------------------------------------------------------
+cask "1password"
+cask "google-chrome"
+cask "firefox"
+cask "visual-studio-code"
 cask "jetbrains-toolbox"
-cask "notion"
 cask "postman"
-cask "rar"
 cask "raycast"
 cask "rocket"
+cask "contexts"
+cask "memory-cleaner"
+cask "notion"
+cask "libreoffice"
+cask "kindle"
 cask "spotify"
 cask "whatsapp"
-cask "kindle"
-cask "1password"
+cask "discord"
+cask "elgato-stream-deck"
+cask "rar"
+
+# --- Profile packages ---------------------------------------------------------
+# brew strips most env vars, so read the saved profile (same detection as .zshenv).
+profile_file = File.expand_path("~/.config/dotfiles/profile")
+profile =
+  if File.size?(profile_file) then File.read(profile_file).strip
+  elsif File.exist?(File.expand_path("~/.ssh/work.pub")) || Dir.exist?(File.expand_path("~/.toolx")) then "work"
+  else "personal"
+  end
+profile_brewfile = File.expand_path("~/.dotfiles/profiles/#{profile}/Brewfile")
+instance_eval(File.read(profile_brewfile), profile_brewfile) if File.exist?(profile_brewfile)

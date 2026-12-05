@@ -6,12 +6,13 @@ and released with semver tags. Read this before changing anything.
 ## Layout
 | Path | What |
 |---|---|
-| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, uninstall, profile, check, release, ai, tui |
+| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, secrets, drift, backups, uninstall, profile, check, release, ai, tui |
 | `tui/` | `dot-tui`: Go + Bubble Tea front-end. It only runs `bin/dot`; never put setup logic in Go |
 | `lib/common.sh` | Logging, `run` (honors `DRY_RUN=1`), helpers |
 | `lib/steps.sh` | Install steps (`ALL_STEPS`). Each one is idempotent |
 | `lib/links.sh` + `symlinks/links.txt` | Symlink manifest: `repo/path -> $HOME/dest` |
 | `lib/secrets.sh` + `profiles/*/secrets.txt` | SSH keys and `~/.*.local` from Bitwarden (personal) / 1Password (work) |
+| `lib/backups.sh` | `dot backups`: list/restore `*.backup.*` and `migrate-*`; clean = move to the Trash |
 | `lib/drift.sh` | `dot drift`: installed-but-undeclared packages/extensions and the reverse |
 | `bootstrap.sh` | `curl … \| bash` entry point for a brand-new Mac |
 | `install.sh` | Backwards-compatible alias of `dot install` |
@@ -30,7 +31,8 @@ and released with semver tags. Read this before changing anything.
 ## Rules
 - **Idempotent**: every step must be safe to run on an already-configured Mac.
   Write whole values (`defaults write … -array a b`), never append; check before creating.
-- **Never delete user data**: `link_one` backs up to `<dest>.backup.<timestamp>`.
+- **Never delete user data**: `link_one` backs up to `<dest>.backup.<timestamp>`;
+  `dot backups clean` moves to the Trash instead of deleting.
   No `rm -rf` of anything outside the repo.
 - Wrap side effects in `run …` so `dot --dry-run` works.
 - **No company-specific content, ever** (this repo is public): no employer names,

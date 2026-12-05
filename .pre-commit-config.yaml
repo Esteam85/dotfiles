@@ -1,0 +1,20 @@
+# Install once per clone: pre-commit install --hook-type pre-commit --hook-type commit-msg
+repos:
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck -x
+        language: system
+        types: [shell]
+        exclude: ^(mac/oh-my-zsh/|shell/|profiles/)  # zsh files: checked by zsh -n
+      - id: zsh-syntax
+        name: zsh -n
+        entry: zsh -n
+        language: system
+        files: ^shell/.*\.(zsh|sh)$|^shell/zsh/\.z|^profiles/.*\.zsh$
+      - id: conventional-commit
+        name: conventional commit message (convco)
+        entry: sh -c 'convco check < "$1"' --
+        language: system
+        stages: [commit-msg]

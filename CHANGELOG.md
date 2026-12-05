@@ -7,6 +7,14 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.2.1](https://github.com/Esteam85/dotfiles/compare/v1.2.0...HEAD) (2026-12-05)
+
+### Fixes
+
+* **tui:** fall back to the latest dot-tui while a release is still building
+([6e1d307](https://github.com/Esteam85/dotfiles/commit/6e1d3075fce8e2e723d3668225cb25bfc55b1e2f))
+
 ## [v1.2.0](https://github.com/Esteam85/dotfiles/compare/v1.1.0...HEAD) (2026-12-05)
 
 ### Features

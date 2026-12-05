@@ -20,6 +20,7 @@ const (
 	screenSteps
 	screenProfile
 	screenRun
+	screenDrift
 )
 
 // What the profile picker is for.
@@ -41,6 +42,7 @@ type RunSpec struct {
 	ForceDry bool // preview: always --dry-run
 	Next     *RunSpec
 	Doctor   bool
+	After    afterRun // screen to go back to when the run is closed
 	// Then runs `dot <Then...>` in the normal terminal once the stream ends
 	// (password managers need to prompt for the master password).
 	Then []string
@@ -89,6 +91,10 @@ type model struct {
 	vp     viewport.Model
 	follow bool
 
+	drift     driftState
+	fixCursor int
+	after     afterRun // where to go when an interactive command returns
+
 	flash string
 	flow  string // screen to open once the status is known ("install", "migrate", "doctor")
 }
@@ -124,7 +130,8 @@ func newModel(eng Engine, flow string) *model {
 	m.menu = []menuItem{
 		{"🚀", "Instalar", "Mac nuevo o pasos sueltos: elige qué instalar", (*model).startInstall},
 		{"🆙", "Actualizar", "git pull + paquetes, plugins, symlinks y extensiones", (*model).startUpdate},
-		{"🩺", "Doctor", "Revisa que todo esté en orden", (*model).startDoctor},
+		{"🩺", "Doctor", "Revisa que todo esté en orden y lo arregla", (*model).startDoctor},
+		{"🧭", "Sincronizar", "Lo que instalaste a mano ↔ lo que dice el repo", (*model).openDrift},
 		{"🧳", "Migrar un Mac viejo", "Respalda, pasa a origin/main y limpia symlinks viejos", (*model).startMigrate},
 		{"👤", "Perfil", "Cambia entre personal / work", (*model).startProfile},
 		{"🔐", "Secretos", "Llaves SSH y ~/.*.local desde Bitwarden / 1Password", (*model).startSecrets},
@@ -197,6 +204,7 @@ func (m *model) startUpdate() tea.Cmd {
 }
 
 func (m *model) startDoctor() tea.Cmd {
+	m.fixCursor = 0
 	return m.startRun(RunSpec{Title: "Doctor", Args: []string{"doctor"}, Doctor: true})
 }
 
@@ -343,7 +351,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case reloadMsg:
+		if a := m.after; a != afterHome {
+			m.after = afterHome
+			return m, tea.Batch(m.eng.loadStatus(false), m.goAfter(a))
+		}
 		return m, m.eng.loadStatus(false)
+
+	case driftMsg:
+		m.onDrift(msg)
+		return m, nil
 
 	case sudoReadyMsg:
 		if msg.err != nil {
@@ -459,13 +475,28 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 			m.screen = screenHome
 		}
 
+	case screenDrift:
+		return m.driftKey(key)
+
 	case screenRun:
 		r := m.run
+		if fixes := m.doctorFixes(); len(fixes) > 0 {
+			m.fixCursor = min(m.fixCursor, len(fixes)-1)
+			switch key {
+			case "up", "k":
+				m.fixCursor = (m.fixCursor - 1 + len(fixes)) % len(fixes)
+				return nil
+			case "down", "j", "tab":
+				m.fixCursor = (m.fixCursor + 1) % len(fixes)
+				return nil
+			case "enter":
+				return m.applyFix(fixes[m.fixCursor])
+			}
+		}
 		switch key {
 		case "esc", "q":
 			if r.done {
-				m.screen = screenHome
-				m.run = nil
+				return m.goAfter(r.spec.After)
 			}
 			return nil
 		case "enter", "y":
@@ -473,8 +504,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 				return m.startRun(*r.spec.Next)
 			}
 			if r.done && key == "enter" {
-				m.screen = screenHome
-				m.run = nil
+				return m.goAfter(r.spec.After)
 			}
 			return nil
 		case "r":
@@ -515,7 +545,13 @@ func (m *model) resize() {
 }
 
 func (m *model) sectionRows() int {
-	if m.run == nil || m.run.spec.Doctor {
+	if m.run == nil {
+		return 0
+	}
+	if m.run.spec.Doctor {
+		if f := m.doctorFixes(); len(f) > 0 {
+			return min(len(f), 6) + 3
+		}
 		return 0
 	}
 	return min(len(m.run.log.Sections), 6) + 1

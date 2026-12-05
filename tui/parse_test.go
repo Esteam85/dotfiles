@@ -19,6 +19,7 @@ func TestParseLine(t *testing.T) {
 		{"   [dry-run] ln -s a b", KindDry, "ln -s a b"},
 		{"   linked  ~/.zshrc", KindInfo, "linked  ~/.zshrc"},
 		{"==> Downloading", KindRaw, "==> Downloading"},
+		{"❌ ~/.zshrc is not linked to the repo (fix: dot link)", KindErr, "~/.zshrc is not linked to the repo"},
 	}
 	for _, c := range cases {
 		got := parseLine(c.in)
@@ -69,5 +70,20 @@ func TestScanLinesOrCR(t *testing.T) {
 func TestStripANSI(t *testing.T) {
 	if got := stripANSI("\x1b[1;34m==>\x1b[0m hi"); got != "==> hi" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestFixes(t *testing.T) {
+	var lg Log
+	for _, l := range []string{
+		"💪 Symlinks", "❌ ~/.zshrc is not linked (fix: dot link)", "❌ ~/.gitconfig is not linked (fix: dot link)",
+		"💪 Shell", "⚠️  Brewfile satisfied (fix: dot install bundle)", "✅ fine (fix: never shown)",
+	} {
+		lg.Add(l)
+	}
+	f := lg.Fixes()
+	if len(f) != 2 || f[0].Command != "dot link" || len(f[0].Issues) != 2 || f[0].Worst != KindErr ||
+		f[1].Command != "dot install bundle" || f[1].Worst != KindWarn {
+		t.Fatalf("Fixes() = %+v", f)
 	}
 }

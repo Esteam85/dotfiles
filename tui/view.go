@@ -20,6 +20,8 @@ func (m *model) View() string {
 		body = m.viewProfile()
 	case screenRun:
 		body = m.viewRun()
+	case screenDrift:
+		body = m.viewDrift()
 	default:
 		body = m.viewHome()
 	}
@@ -276,6 +278,30 @@ func (m *model) viewRun() string {
 	b.WriteString(lipgloss.NewStyle().BorderLeft(true).BorderStyle(lipgloss.NormalBorder()).BorderForeground(cFaint).PaddingLeft(1).Render(m.vp.View()))
 	b.WriteByte('\n')
 
+	// Doctor remedies: pick one and press enter.
+	if fixes := m.doctorFixes(); len(fixes) > 0 {
+		b.WriteString("\n" + sTitle.Render("Arreglos") + sDim.Render("  (enter aplica el marcado y vuelve a revisar)") + "\n")
+		for i, f := range fixes {
+			if i >= 6 {
+				b.WriteString(sDim.Render(fmt.Sprintf("  … y %d más", len(fixes)-6)) + "\n")
+				break
+			}
+			mark := sWarn.Render("!")
+			if f.Worst == KindErr {
+				mark = sErr.Render("✗")
+			}
+			issue := f.Issues[0]
+			if len(f.Issues) > 1 {
+				issue += fmt.Sprintf(" (+%d)", len(f.Issues)-1)
+			}
+			if i == m.fixCursor {
+				b.WriteString(sCursor.Render("❯ ") + mark + " " + sSelected.Render(f.Command) + sDim.Render("  ← "+issue) + "\n")
+			} else {
+				b.WriteString("  " + mark + " " + f.Command + sDim.Render("  ← "+issue) + "\n")
+			}
+		}
+	}
+
 	// Summary and keys.
 	if r.done {
 		ok, warn, errs := lg.Total(KindOK), lg.Total(KindWarn), lg.Total(KindErr)
@@ -289,7 +315,10 @@ func (m *model) viewRun() string {
 	if r.done {
 		keys = "↑/↓ scroll · r repetir · esc volver"
 		if r.spec.Doctor {
-			keys = "↑/↓ scroll · a preguntarle a Claude · r repetir · esc volver"
+			keys = "pgup/pgdn scroll · a preguntarle a Claude · r repetir · esc volver"
+			if len(m.doctorFixes()) > 0 {
+				keys = "↑/↓ elegir arreglo · enter aplicar · pgup/pgdn scroll · a Claude · r repetir · esc volver"
+			}
 			if m.status["sync"] == "diverged" {
 				keys += " · m migrar"
 			}

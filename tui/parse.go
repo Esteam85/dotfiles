@@ -19,6 +19,7 @@ const (
 type Line struct {
 	Kind Kind
 	Text string
+	Fix  string // command from a trailing "(fix: <command>)", printed by `dot doctor`
 }
 
 // prefixes printed by lib/common.sh; order matters (longest first for warn).
@@ -40,13 +41,52 @@ var prefixes = []struct {
 func parseLine(s string) Line {
 	for _, x := range prefixes {
 		if strings.HasPrefix(s, x.p) {
-			return Line{x.k, strings.TrimSpace(strings.TrimPrefix(s, x.p))}
+			text, fix := splitFix(strings.TrimSpace(strings.TrimPrefix(s, x.p)))
+			return Line{Kind: x.k, Text: text, Fix: fix}
 		}
 	}
 	if strings.HasPrefix(s, "   ") {
-		return Line{KindInfo, strings.TrimSpace(s)}
+		return Line{Kind: KindInfo, Text: strings.TrimSpace(s)}
 	}
-	return Line{KindRaw, s}
+	return Line{Kind: KindRaw, Text: s}
+}
+
+// splitFix separates "text (fix: command)" into its parts.
+func splitFix(s string) (string, string) {
+	i := strings.LastIndex(s, " (fix: ")
+	if i < 0 || !strings.HasSuffix(s, ")") {
+		return s, ""
+	}
+	return s[:i], s[i+len(" (fix: ") : len(s)-1]
+}
+
+// Fix is one remedy offered by doctor, with the problems it addresses.
+type Fix struct {
+	Command string
+	Issues  []string
+	Worst   Kind
+}
+
+// Fixes groups the doctor's failed checks by their fix command, in order.
+func (lg *Log) Fixes() []Fix {
+	var out []Fix
+	idx := map[string]int{}
+	for _, l := range lg.All() {
+		if l.Fix == "" || (l.Kind != KindErr && l.Kind != KindWarn) {
+			continue
+		}
+		i, ok := idx[l.Fix]
+		if !ok {
+			i = len(out)
+			idx[l.Fix] = i
+			out = append(out, Fix{Command: l.Fix, Worst: KindWarn})
+		}
+		out[i].Issues = append(out[i].Issues, l.Text)
+		if l.Kind == KindErr {
+			out[i].Worst = KindErr
+		}
+	}
+	return out
 }
 
 // Section is one step of a run (or one group of doctor checks) with its lines.
@@ -125,7 +165,7 @@ func (lg *Log) Total(k Kind) int {
 func (lg *Log) All() []Line {
 	out := append([]Line{}, lg.Pre...)
 	for _, s := range lg.Sections {
-		out = append(out, Line{KindStep, s.Title})
+		out = append(out, Line{Kind: KindStep, Text: s.Title})
 		out = append(out, s.Lines...)
 	}
 	return out

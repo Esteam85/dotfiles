@@ -83,3 +83,41 @@ func TestInstallDefersSecrets(t *testing.T) {
 	}
 	m.run.cancel()
 }
+
+func TestDoctorFixesAndDrift(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent"}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 44})
+	m.Update(statusMsg{status: parseStatus([]byte("version=1.2.1\nprofile=personal\nprofiles=personal work\n"))})
+	m.run = &runState{id: 7, spec: RunSpec{Title: "Doctor", Args: []string{"doctor"}, Doctor: true}}
+	m.screen = screenRun
+	for _, l := range []string{"💪 Symlinks", "❌ ~/.zshrc is not linked to the repo (fix: dot link)",
+		"💪 Shell", "⚠️  Brewfile satisfied (fix: dot install bundle)", "💪 Git", "⚠️  GitHub CLI logged in (fix: gh auth login)"} {
+		m.Update(lineMsg{7, l})
+	}
+	m.Update(doneMsg{7, errors.New("exit status 1")})
+	show(t, "doctor-fixes", m.View())
+	if f := m.doctorFixes(); len(f) != 3 {
+		t.Fatalf("fixes = %+v", f)
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyDown})
+	if m.fixCursor != 1 {
+		t.Fatalf("down should move the fix cursor")
+	}
+	m.eng.DryRun = true                   // no sudo prompt in tests
+	m.key(tea.KeyMsg{Type: tea.KeyEnter}) // dot install bundle → streamed install, back to doctor after
+	if m.run == nil || m.run.spec.After != afterDoctor || strings.Join(m.run.spec.Args, " ") != "install bundle" {
+		t.Fatalf("enter should run the fix: %+v", m.run)
+	}
+	m.run.cancel()
+
+	m.openDrift()
+	m.Update(driftMsg{items: parseDrift("extra brew handmade\nextra cask some-app\nextra vscode a.b\nmissing brew jq\nmissing cask claude\n")})
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	show(t, "drift-ask", m.View())
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
+	if m.run == nil || strings.Join(m.run.spec.Args, " ") != "drift add --to local brew:handmade cask:some-app vscode:a.b" {
+		t.Fatalf("drift add args: %+v", m.run)
+	}
+	m.run.cancel()
+}

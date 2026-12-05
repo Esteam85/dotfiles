@@ -13,8 +13,10 @@ pensado para mantenerse con IA.
 curl -fsSL https://raw.githubusercontent.com/Esteam85/dotfiles/main/bootstrap.sh | bash
 ```
 
-Instala Xcode CLT, clona el repo por HTTPS (no necesita llave SSH), instala
-Homebrew y todo lo demás. Opciones:
+Instala Xcode CLT, clona el repo por HTTPS (no necesita llave SSH), baja la
+TUI `dot-tui` de la última release y la abre: eliges perfil, marcas qué instalar
+y ves cada paso avanzar en vivo. Sin terminal interactiva (o con argumentos) usa
+el instalador clásico. Opciones:
 
 ```sh
 # Una versión específica
@@ -29,7 +31,8 @@ Después: copia tu llave SSH (`~/.ssh/github-esteam85`) desde 1Password,
 ## 🔄 Mac que ya tiene los dotfiles
 
 ```sh
-dot update
+dot          # la TUI: Actualizar, Doctor, Perfil…
+dot update   # lo mismo sin TUI
 ```
 
 Hace `git pull`, actualiza submódulos y Oh My Zsh, instala lo nuevo del
@@ -37,8 +40,23 @@ Brewfile, re-enlaza symlinks, sincroniza extensiones de VS Code y te muestra el
 CHANGELOG de lo que cambió. Cuando hay una versión nueva en GitHub, la terminal
 te avisa al abrirse (se revisa en segundo plano una vez al día).
 
-> **Viniendo de v0.x** (el `install.sh` antiguo): `cd ~/.dotfiles && git pull && ./install.sh`.
-> Tus archivos previos quedan respaldados como `*.backup.<fecha>`.
+### 🧳 Mac con una versión vieja de los dotfiles
+
+Si el clon es de antes de una reescritura del historial (o de v0.x), `git pull`
+no sirve. Corre el mismo bootstrap de la Mac nueva: detecta el clon viejo,
+**respalda todo** en `~/.local/state/dotfiles/migrate-<fecha>/` (todas las ramas
+en `local.bundle`, cambios sin commitear en `uncommitted.patch`, archivos
+sueltos en `untracked.tgz`), lo deja en `origin/main` y abre la TUI en
+**Migrar**: eliges el perfil, ves una vista previa y confirmas.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Esteam85/dotfiles/main/bootstrap.sh | bash
+# o, si esa Mac ya tiene una versión con `dot migrate`:
+dot migrate --profile work
+```
+
+`dot migrate` también borra los symlinks que apuntan a archivos que ya no
+existen en el repo. Tus archivos previos quedan respaldados como `*.backup.<fecha>`.
 
 ## 💻 Perfiles: una config, varias Macs
 
@@ -69,14 +87,32 @@ bin/dot profile work
 dot install bundle apps
 ```
 
+## ✨ La TUI
+
+`dot` sin argumentos abre `dot-tui`, hecha en Go con
+[Bubble Tea](https://github.com/charmbracelet/bubbletea):
+
+- **Instalar**: checklist de pasos, barra de progreso y log en vivo.
+- **Actualizar**, **Doctor** (con `a` le pregunta a Claude), **Perfil**, **Re-enlazar**.
+- **Migrar un Mac viejo** y **Desinstalar**: primero una vista previa (`--dry-run`), después confirmas.
+- `d` activa el modo dry-run para todo; pide la contraseña de sudo una sola vez.
+
+La TUI es solo la cara: todo lo hace el CLI en bash (`bin/dot` + `lib/`), así
+que cada acción también se puede correr a mano o en scripts. El paso `tui` la
+compila con Go si lo tienes, o baja el binario de la release.
+
 ## 🧰 `dot`
 
 | Comando | Qué hace |
 |---|---|
-| `dot install [paso…]` | Setup completo o solo algunos pasos: `xcode brew submodules omz bundle link dirs macos apps colima vscode` |
+| `dot` | Abre la TUI (si está instalada; si no, la ayuda) |
+| `dot install [paso…]` | Setup completo o solo algunos pasos: `xcode brew submodules omz bundle tui link dirs macos apps colima vscode` |
 | `dot update` | Trae la última versión y la aplica |
-| `dot doctor [--ai]` | Revisa que todo esté bien; `--ai` le pide a Claude el diagnóstico y los comandos para arreglarlo |
+| `dot migrate [--profile p]` | Pone al día un clon viejo o divergido (respalda antes) |
+| `dot doctor [--ai]` | Revisa que todo esté bien (incluso si el clon divergió); `--ai` le pide a Claude el diagnóstico y los comandos para arreglarlo |
+| `dot status [--porcelain]` | Versión, perfil, rama y si el clon está al día con GitHub |
 | `dot link` | Solo symlinks (`symlinks/links.txt` + `profiles/<perfil>/links.txt`) |
+| `dot uninstall` | Quita los symlinks y restaura los backups (el repo, los paquetes y tus `*.local` quedan) |
 | `dot profile [personal\|work]` | Ver o cambiar el perfil de esta Mac |
 | `dot check` | ¿Hay una release nueva? |
 | `dot release [auto\|patch\|minor\|major] [--push]` | Nueva versión semver: VERSION + CHANGELOG + tag firmado |

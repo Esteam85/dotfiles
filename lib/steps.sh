@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Install/update steps. Every step is idempotent: running it twice is safe.
 
-ALL_STEPS=(xcode brew submodules omz bundle link dirs macos apps colima vscode)
+ALL_STEPS=(xcode brew submodules omz bundle tui link dirs macos apps colima vscode)
 
 step_xcode() {
   step "Xcode Command Line Tools"
@@ -112,6 +112,49 @@ step_vscode() {
     info "installed $ext"
   done <"$DOTFILES_PATH/ides/vscode/extensions.txt"
   ok "Extensions in sync"
+}
+
+TUI_BIN="$HOME/.local/bin/dot-tui"
+TUI_RELEASES="https://github.com/Esteam85/dotfiles/releases/download"
+
+# Version string the installed dot-tui should report: the release version, plus
+# the tui/ tree hash when built from source so code changes trigger a rebuild.
+tui_wanted_version() {
+  local v tree
+  v="$(dotfiles_version)"
+  if has go; then
+    tree="$(git -C "$DOTFILES_PATH" rev-parse --short HEAD:tui 2>/dev/null || echo dev)"
+    [[ -z "$(git -C "$DOTFILES_PATH" status --porcelain -- tui 2>/dev/null)" ]] || tree="$tree-dirty"
+    v="$v+$tree"
+  fi
+  printf '%s\n' "$v"
+}
+
+step_tui() {
+  step "dot TUI (dot-tui)"
+  local want
+  want="$(tui_wanted_version)"
+  if [[ -x "$TUI_BIN" && "$("$TUI_BIN" --version 2>/dev/null)" == "$want" && "$want" != *-dirty ]]; then
+    ok "dot-tui $want already installed"
+    return
+  fi
+  run mkdir -p "$(dirname "$TUI_BIN")"
+  if has go; then
+    run go build -C "$DOTFILES_PATH/tui" -trimpath -ldflags "-s -w -X main.version=$want" -o "$TUI_BIN" . \
+      || { warn "go build failed; the classic CLI still works"; return 0; }
+  else
+    local arch url
+    arch="$(uname -m)"; [[ "$arch" == x86_64 ]] && arch=amd64
+    url="$TUI_RELEASES/v$want/dot-tui-darwin-$arch"
+    if ! run curl -fsSL -o "$TUI_BIN.tmp" "$url"; then
+      rm -f "$TUI_BIN.tmp"
+      warn "No prebuilt dot-tui for v$want; install Go and run: dot install tui"
+      return 0
+    fi
+    run chmod +x "$TUI_BIN.tmp"
+    run mv "$TUI_BIN.tmp" "$TUI_BIN"
+  fi
+  ok "dot-tui $want installed in ${TUI_BIN/#$HOME/~} (run: dot)"
 }
 
 run_steps() {

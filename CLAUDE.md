@@ -6,7 +6,8 @@ and released with semver tags. Read this before changing anything.
 ## Layout
 | Path | What |
 |---|---|
-| `bin/dot` | The CLI: install, update, doctor, link, check, release, ai |
+| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, uninstall, profile, check, release, ai, tui |
+| `tui/` | `dot-tui`: Go + Bubble Tea front-end. It only runs `bin/dot`; never put setup logic in Go |
 | `lib/common.sh` | Logging, `run` (honors `DRY_RUN=1`), helpers |
 | `lib/steps.sh` | Install steps (`ALL_STEPS`). Each one is idempotent |
 | `lib/links.sh` + `symlinks/links.txt` | Symlink manifest: `repo/path -> $HOME/dest` |
@@ -44,6 +45,9 @@ and released with semver tags. Read this before changing anything.
 - Shell scripts are bash (`set -euo pipefail`) and must pass `shellcheck`.
   zsh-only files use the `.zsh` extension or live under `shell/zsh/`.
 - Text the user sees in the terminal may be in Spanish; code and comments in English.
+- The TUI parses the CLI's output by the prefixes in `lib/common.sh` (`💪 ✅ ⚠️ ❌`):
+  keep using `step/ok/warn/err/info` and `dot status --porcelain` keys stable.
+- `bin/dot` must `exit` inside `main`: `dot migrate` rewrites the file while it runs.
 
 ## Verify before finishing
 ```sh
@@ -51,6 +55,7 @@ shellcheck -x bin/dot lib/*.sh install.sh bootstrap.sh mac/*.sh mac/docker/*.sh 
 for f in shell/zsh/.z* shell/*.zsh shell/*.sh profiles/*/zshrc.zsh; do zsh -n "$f"; done
 bash tests/smoke.sh          # runs `dot link` against a fake $HOME
 bash tests/no-private.sh     # no /Users/<name> paths or non-personal emails
+(cd tui && gofmt -l . && go vet ./... && go test ./...)
 dot doctor                   # on the real machine
 ```
 

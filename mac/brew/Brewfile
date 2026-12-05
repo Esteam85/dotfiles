@@ -70,7 +70,7 @@ cask "contexts"
 cask "memory-cleaner"
 cask "notion"
 cask "libreoffice"
-cask "kindle"
+# Kindle: the "kindle" cask was removed from Homebrew; install it from the Mac App Store.
 cask "spotify"
 cask "whatsapp"
 cask "discord"

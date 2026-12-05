@@ -185,4 +185,23 @@ before="$(git -C "$D" diff)"
 drift add brew:handmade-tool >/dev/null
 [[ "$(git -C "$D" diff)" == "$before" ]] || fail "drift add is not idempotent"
 
+echo "== backups: list, restore and clean (to the Trash)"
+B() { DOTFILES_PATH="$REPO" "$REPO/bin/dot" backups "$@"; }
+echo personal >"$HOME/.config/dotfiles/profile"
+rm -f "$HOME/.gitconfig"; echo "mine" >"$HOME/.gitconfig"
+dot link >/dev/null
+bk="$(compgen -G "$HOME/.gitconfig.backup.*" | head -1)" || fail "link made no backup"
+grep -q "$bk" <<<"$(B --porcelain)" || fail "backups: not listed"
+B restore "$bk" >/dev/null
+[[ ! -L "$HOME/.gitconfig" && "$(cat "$HOME/.gitconfig")" == mine ]] || fail "backups: not restored"
+if B restore "$HOME/not-a-backup" >/dev/null 2>&1; then fail "backups: restored a random path"; fi
+echo old >"$HOME/.zshenv.backup.20200101000000"
+B --dry-run clean >/dev/null
+[[ -e "$HOME/.zshenv.backup.20200101000000" ]] || fail "backups: dry-run clean moved files"
+B clean --older-than 30 >/dev/null
+[[ ! -e "$HOME/.zshenv.backup.20200101000000" ]] || fail "backups: old backup kept"
+compgen -G "$HOME/.Trash/.zshenv.backup.*" >/dev/null || compgen -G "$HOME/.local/share/Trash/files/.zshenv.backup.*" >/dev/null \
+  || fail "backups: not in the Trash"
+compgen -G "$HOME/.local/state/dotfiles/migrate-*" >/dev/null || fail "backups: recent migrate backup was cleaned"
+
 echo "OK"

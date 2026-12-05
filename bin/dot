@@ -29,6 +29,10 @@ ${C_BOLD}Usage${C_RESET}
   dot drift [--porcelain]    What is installed here but not in the repo, and vice versa
   dot drift add [--to shared|profile|local] brew:X cask:Y vscode:Z
                              Declare installed extras in the Brewfile / extensions.txt
+  dot backups [--porcelain]  List the backups made by link, secrets and migrate
+  dot backups restore <path> Put a backup back (the current file is backed up first)
+  dot backups clean [--older-than DAYS|--all]
+                             Move old backups to the Trash (default: older than 30 days)
   dot uninstall              Remove the symlinks and restore the backups (repo and apps stay)
   dot tui                    Open the TUI explicitly
   dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
@@ -340,6 +344,18 @@ cmd_drift() {
   esac
 }
 
+cmd_backups() {
+  # shellcheck source=lib/backups.sh
+  source "$DOTFILES_PATH/lib/backups.sh"
+  case "${1:-}" in
+    "") backups_report ;;
+    --porcelain) backups_list ;;
+    restore) [[ -n "${2:-}" ]] || die "Usage: dot backups restore <path>"; backups_restore "$2" ;;
+    clean) shift; backups_clean "$@" ;;
+    *) die "Usage: dot backups [--porcelain | restore <path> | clean [--older-than DAYS|--all]]" ;;
+  esac
+}
+
 cmd_uninstall() {
   # shellcheck source=lib/links.sh
   source "$DOTFILES_PATH/lib/links.sh"
@@ -516,7 +532,7 @@ main() {
     if [[ -t 0 && -t 1 ]] && tui_path >/dev/null; then cmd=tui; else cmd=help; fi
   fi
   case "$cmd" in
-    install | update | migrate | doctor | status | link | secrets | drift | uninstall | profile | check | version | release | ai | edit | tui)
+    install | update | migrate | doctor | status | link | secrets | drift | backups | uninstall | profile | check | version | release | ai | edit | tui)
       "cmd_$cmd" "$@" ;;
     -v | --version) cmd_version ;;
     help | -h | --help) usage ;;

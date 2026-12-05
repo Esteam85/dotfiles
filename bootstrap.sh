@@ -17,6 +17,8 @@ DOTFILES_REF="${DOTFILES_REF:-}"
 export DOTFILES_PATH
 
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+# /dev/tty can exist and be readable yet fail to open (CI, no controlling terminal).
+has_tty() { (exec </dev/tty) 2>/dev/null; }
 
 [[ "$(uname -s)" == Darwin ]] || { echo "This bootstrap is for macOS." >&2; exit 1; }
 
@@ -66,7 +68,7 @@ dot="$DOTFILES_PATH/bin/dot"
 # 3. Interactive terminal and no arguments: get the TUI (prebuilt binary, or
 #    built with Go if present) and let it guide the rest. Reattach stdin to the
 #    terminal because this script itself arrives through a pipe.
-if (($# == 0)) && [[ -r /dev/tty ]]; then
+if (($# == 0)) && has_tty; then
   say "Getting the dot TUI…"
   "$dot" install tui </dev/tty >/dev/null 2>&1 || true
   if [[ -x "$HOME/.local/bin/dot-tui" ]]; then
@@ -78,7 +80,7 @@ fi
 # 4. Classic, non-interactive path (also used with arguments, e.g. --skip macos).
 say "Running dot $flow…"
 if [[ "$flow" == migrate ]]; then set -- migrate "$@"; else set -- install "$@"; fi
-if [[ -r /dev/tty ]]; then
+if has_tty; then
   exec "$dot" "$@" </dev/tty
 else
   exec "$dot" "$@"

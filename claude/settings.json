@@ -102,8 +102,13 @@
       }
     ]
   },
-  "theme": "dark-daltonized",
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true
+  },
+  "theme": "dark-daltonized",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
   }
 }

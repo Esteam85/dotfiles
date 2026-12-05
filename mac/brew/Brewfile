@@ -75,7 +75,8 @@ cask "spotify"
 cask "whatsapp"
 cask "discord"
 cask "elgato-stream-deck"
-cask "rar"
+# "rar" cask disabled by Homebrew (fails Gatekeeper); unar extracts .rar and more:
+brew "unar"
 
 # --- Profile packages ---------------------------------------------------------
 # brew strips most env vars, so read the saved profile (same logic as .zshenv).

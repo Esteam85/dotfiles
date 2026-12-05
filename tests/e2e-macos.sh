@@ -36,7 +36,11 @@ while read -r kind name; do
 done < <(sed -nE 's/^[[:space:]]*(tap)[[:space:]]+"([^"]+)".*/\1 \2/p' "${brewfiles[@]}")
 while read -r kind name; do
   flag="--formula"; [[ "$kind" == cask ]] && flag="--cask"
-  brew info "$flag" "$name" </dev/null >/dev/null 2>&1 || { echo "::error::$kind $name no longer exists"; bad=1; }
+  if ! json="$(brew info --json=v2 "$flag" "$name" </dev/null 2>/dev/null)"; then
+    echo "::error::$kind $name no longer exists"; bad=1
+  elif [[ "$(jq -r '[.formulae[], .casks[]][0].disabled' <<<"$json")" == true ]]; then
+    echo "::error::$kind $name is disabled in Homebrew"; bad=1
+  fi
 done < <(sed -nE 's/^[[:space:]]*(brew|cask)[[:space:]]+"([^"]+)".*/\1 \2/p' "${brewfiles[@]}")
 ((bad == 0)) || fail "Some Brewfile entries are gone"
 

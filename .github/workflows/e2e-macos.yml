@@ -1,29 +1,32 @@
 name: E2E macOS
 # Runs bootstrap.sh on a clean macOS like a brand-new Mac, then checks the result.
-# Weekly (catches Homebrew/macOS drift), on release tags, on PRs that touch the
-# installer, and on demand.
+# Weekly (catches Homebrew/macOS drift), after each release is published (so its
+# dot-tui binaries exist), on PRs that touch the installer, and on demand.
 on:
   schedule:
     - cron: '0 6 * * 1'
-  push:
-    tags: ['v*.*.*']
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   pull_request:
     paths: [bootstrap.sh, bin/**, lib/**, mac/**, profiles/**, symlinks/**, shell/**, tui/**, tests/e2e-macos.sh, .github/workflows/e2e-macos.yml]
   workflow_dispatch:
 
 jobs:
   bootstrap:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: macos-latest
     timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      # The PR's head commit (on its branch, so a fresh clone has it), else the pushed one.
-      DOTFILES_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+      # The PR's head commit or the released one (both reachable from a fresh clone).
+      DOTFILES_REF: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: src
+          ref: ${{ env.DOTFILES_REF }}
       - name: Bootstrap like a new Mac
         # bundle (100+ apps) is validated below instead of installed; colima
         # needs nested virtualization; secrets need a real vault.

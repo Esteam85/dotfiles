@@ -172,18 +172,23 @@ step_tui() {
     run go build -C "$DOTFILES_PATH/tui" -trimpath -ldflags "-s -w -X main.version=$want" -o "$TUI_BIN" . \
       || { warn "go build failed; the classic CLI still works"; return 0; }
   else
-    local arch url
+    local arch asset
     arch="$(uname -m)"; [[ "$arch" == x86_64 ]] && arch=amd64
-    url="$TUI_RELEASES/v$want/dot-tui-darwin-$arch"
-    if ! run curl -fsSL -o "$TUI_BIN.tmp" "$url"; then
+    asset="dot-tui-darwin-$arch"
+    # Right after a tag the release may still be building: fall back to the
+    # latest published one; the next `dot update` fetches the exact version.
+    if run curl -fsSL -o "$TUI_BIN.tmp" "$TUI_RELEASES/v$want/$asset"; then :
+    elif run curl -fsSL -o "$TUI_BIN.tmp" "${TUI_RELEASES%/download}/latest/download/$asset"; then
+      warn "dot-tui v$want is not published yet; installed the latest release instead"
+    else
       rm -f "$TUI_BIN.tmp"
-      warn "No prebuilt dot-tui for v$want; install Go and run: dot install tui"
+      warn "No prebuilt dot-tui available; install Go and run: dot install tui"
       return 0
     fi
     run chmod +x "$TUI_BIN.tmp"
     run mv "$TUI_BIN.tmp" "$TUI_BIN"
   fi
-  ok "dot-tui $want installed in ${TUI_BIN/#$HOME/~} (run: dot)"
+  ok "dot-tui $("$TUI_BIN" --version 2>/dev/null || echo "$want") installed in ${TUI_BIN/#$HOME/~} (run: dot)"
 }
 
 run_steps() {

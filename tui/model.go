@@ -1,0 +1,504 @@
+package main
+
+import (
+	"fmt"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/charmbracelet/bubbles/progress"
+	"github.com/charmbracelet/bubbles/spinner"
+	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+)
+
+type screen int
+
+const (
+	screenHome screen = iota
+	screenSteps
+	screenProfile
+	screenRun
+)
+
+// What the profile picker is for.
+type purpose int
+
+const (
+	forInstall purpose = iota
+	forSwitch
+	forMigrate
+)
+
+// RunSpec describes one `dot` invocation shown in the run screen.
+type RunSpec struct {
+	Title    string
+	Args     []string
+	Env      []string
+	Total    int  // expected step headers (0 = unknown, no progress bar)
+	Sudo     bool // ask for the password up front and keep it cached
+	ForceDry bool // preview: always --dry-run
+	Next     *RunSpec
+	Doctor   bool
+}
+
+type runState struct {
+	id     int
+	spec   RunSpec
+	log    Log
+	ch     <-chan tea.Msg
+	cancel func()
+	done   bool
+	err    error
+	start  time.Time
+	end    time.Time
+}
+
+type menuItem struct {
+	icon, title, desc string
+	action            func(m *model) tea.Cmd
+}
+
+type model struct {
+	eng     Engine
+	status  Status
+	stErr   error
+	fetched bool
+	screen  screen
+	w, h    int
+
+	menu   []menuItem
+	cursor int
+
+	steps      []string
+	selected   map[string]bool
+	stepCursor int
+
+	purpose    purpose
+	profCursor int
+	profile    string // profile chosen for this install/migrate
+
+	run    *runState
+	runSeq int
+	spin   spinner.Model
+	bar    progress.Model
+	vp     viewport.Model
+	follow bool
+
+	flash string
+	flow  string // screen to open once the status is known ("install", "migrate", "doctor")
+}
+
+var stepInfo = map[string]string{
+	"xcode":      "Xcode Command Line Tools (git, compiladores)",
+	"brew":       "Homebrew",
+	"submodules": "Plugins de zsh (submódulos git)",
+	"omz":        "Oh My Zsh",
+	"bundle":     "Paquetes y apps del Brewfile (+ el del perfil)",
+	"tui":        "Esta TUI (dot-tui)",
+	"link":       "Symlinks: zsh, git, VS Code, Claude…",
+	"dirs":       "Carpetas: ~/Development, ~/go, ~/.kube, ~/.aws",
+	"macos":      "Preferencias de macOS (defaults write)",
+	"apps":       "Apps por defecto por extensión (duti)",
+	"colima":     "Colima + Docker",
+	"vscode":     "Extensiones de VS Code",
+}
+
+func newModel(eng Engine, flow string) *model {
+	sp := spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(lipgloss.NewStyle().Foreground(cPink)))
+	m := &model{
+		eng:      eng,
+		status:   Status{},
+		selected: map[string]bool{},
+		spin:     sp,
+		bar:      progress.New(progress.WithGradient("#FF6AC1", "#6CB6FF"), progress.WithoutPercentage()),
+		vp:       viewport.New(80, 10),
+		follow:   true,
+		flow:     flow,
+	}
+	m.menu = []menuItem{
+		{"🚀", "Instalar", "Mac nuevo o pasos sueltos: elige qué instalar", (*model).startInstall},
+		{"🆙", "Actualizar", "git pull + paquetes, plugins, symlinks y extensiones", (*model).startUpdate},
+		{"🩺", "Doctor", "Revisa que todo esté en orden", (*model).startDoctor},
+		{"🧳", "Migrar un Mac viejo", "Respalda, pasa a origin/main y limpia symlinks viejos", (*model).startMigrate},
+		{"👤", "Perfil", "Cambia entre personal / work", (*model).startProfile},
+		{"🔗", "Re-enlazar symlinks", "dot link", (*model).startLink},
+		{"🧹", "Desinstalar", "Quita los symlinks y restaura los backups", (*model).startUninstall},
+		{"🤖", "Abrir Claude en el repo", "dot ai", (*model).startAI},
+		{"👋", "Salir", "", func(*model) tea.Cmd { return tea.Quit }},
+	}
+	return m
+}
+
+func (m *model) Init() tea.Cmd {
+	return tea.Batch(m.eng.loadStatus(false), m.eng.loadStatus(true), m.spin.Tick)
+}
+
+// ------------------------------------------------------------------ actions ---
+
+func (m *model) startInstall() tea.Cmd {
+	if m.status["profile_saved"] != "1" && m.profile == "" {
+		m.openProfile(forInstall)
+		return nil
+	}
+	m.steps = m.status.List("steps")
+	if len(m.steps) == 0 {
+		m.steps = []string{"xcode", "brew", "submodules", "omz", "bundle", "tui", "link", "dirs", "macos", "apps", "colima", "vscode"}
+	}
+	if len(m.selected) == 0 {
+		for _, s := range m.steps {
+			m.selected[s] = true
+		}
+	}
+	m.stepCursor = 0
+	m.screen = screenSteps
+	return nil
+}
+
+func (m *model) runInstall() tea.Cmd {
+	var chosen []string
+	for _, s := range m.steps {
+		if m.selected[s] {
+			chosen = append(chosen, s)
+		}
+	}
+	if len(chosen) == 0 {
+		m.flash = "Elige al menos un paso"
+		return nil
+	}
+	var env []string
+	if m.profile != "" {
+		env = append(env, "DOTFILES_PROFILE="+m.profile)
+	}
+	return m.startRun(RunSpec{
+		Title: "Instalando " + plural(len(chosen), "paso", "pasos"),
+		Args:  append([]string{"install"}, chosen...),
+		Env:   env, Total: len(chosen), Sudo: true,
+	})
+}
+
+func (m *model) startUpdate() tea.Cmd {
+	return m.startRun(RunSpec{Title: "Actualizando", Args: []string{"update"}, Total: 7, Sudo: true})
+}
+
+func (m *model) startDoctor() tea.Cmd {
+	return m.startRun(RunSpec{Title: "Doctor", Args: []string{"doctor"}, Doctor: true})
+}
+
+func (m *model) startLink() tea.Cmd {
+	return m.startRun(RunSpec{Title: "Re-enlazando symlinks", Args: []string{"link"}, Total: 1})
+}
+
+func (m *model) startUninstall() tea.Cmd {
+	real := RunSpec{Title: "Desinstalando", Args: []string{"uninstall"}, Total: 1}
+	return m.startRun(RunSpec{Title: "Vista previa: desinstalar", Args: []string{"uninstall"}, ForceDry: true, Next: &real})
+}
+
+func (m *model) startMigrate() tea.Cmd { m.openProfile(forMigrate); return nil }
+func (m *model) startProfile() tea.Cmd { m.openProfile(forSwitch); return nil }
+
+func (m *model) startAI() tea.Cmd {
+	return tea.ExecProcess(exec.Command(m.eng.dot(), "ai"), func(error) tea.Msg { return reloadMsg{} })
+}
+
+func (m *model) openProfile(p purpose) {
+	m.purpose = p
+	m.profCursor = 0
+	for i, name := range m.profiles() {
+		if name == m.status["profile"] {
+			m.profCursor = i
+		}
+	}
+	m.screen = screenProfile
+}
+
+func (m *model) profiles() []string {
+	if p := m.status.List("profiles"); len(p) > 0 {
+		return p
+	}
+	return []string{"personal", "work"}
+}
+
+func (m *model) pickProfile(name string) tea.Cmd {
+	switch m.purpose {
+	case forInstall:
+		m.profile = name
+		return m.startInstall()
+	case forSwitch:
+		return m.startRun(RunSpec{Title: "Cambiando a perfil " + name, Args: []string{"profile", name}, Total: 1})
+	default: // migrate
+		args := []string{"migrate", "--profile", name}
+		real := RunSpec{Title: "Migrando (perfil " + name + ")", Args: args}
+		return m.startRun(RunSpec{Title: "Vista previa: migrar (perfil " + name + ")", Args: args, ForceDry: true, Next: &real})
+	}
+}
+
+// --------------------------------------------------------------------- runs ---
+
+type reloadMsg struct{}
+
+type sudoReadyMsg struct {
+	spec RunSpec
+	err  error
+}
+
+func (m *model) dry(spec RunSpec) bool { return m.eng.DryRun || spec.ForceDry }
+
+func (m *model) startRun(spec RunSpec) tea.Cmd {
+	m.flash = ""
+	if spec.Sudo && !m.dry(spec) && exec.Command("sudo", "-n", "-v").Run() != nil {
+		// Ask once, in the normal terminal, before the TUI takes over the output.
+		c := exec.Command("sh", "-c", `printf '\n🔐 dot necesita tu contraseña (Homebrew y ajustes de macOS).\n'; sudo -v`)
+		return tea.ExecProcess(c, func(err error) tea.Msg { return sudoReadyMsg{spec, err} })
+	}
+	return m.launch(spec)
+}
+
+func (m *model) launch(spec RunSpec) tea.Cmd {
+	m.runSeq++
+	eng := m.eng
+	eng.DryRun = m.dry(spec)
+	ch, cancel := eng.stream(m.runSeq, spec.Sudo, spec.Env, spec.Args...)
+	m.run = &runState{id: m.runSeq, spec: spec, ch: ch, cancel: cancel, start: time.Now()}
+	m.follow = true
+	m.screen = screenRun
+	m.resize()
+	m.refreshLog()
+	return tea.Batch(listen(ch), m.spin.Tick)
+}
+
+// ------------------------------------------------------------------- update ---
+
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+		if m.w == 0 || m.h == 0 { // some ptys report no size
+			m.w, m.h = 100, 32
+		}
+		m.resize()
+		return m, nil
+
+	case statusMsg:
+		if msg.fetched || !m.fetched {
+			if len(msg.status) > 0 {
+				m.status = msg.status
+			}
+			m.stErr = msg.err
+			m.fetched = m.fetched || msg.fetched
+		}
+		if flow := m.flow; flow != "" && len(m.status) > 0 {
+			m.flow = ""
+			switch flow {
+			case "install":
+				return m, m.startInstall()
+			case "migrate":
+				return m, m.startMigrate()
+			case "doctor":
+				return m, m.startDoctor()
+			}
+		}
+		return m, nil
+
+	case reloadMsg:
+		return m, m.eng.loadStatus(false)
+
+	case sudoReadyMsg:
+		if msg.err != nil {
+			m.flash = "Sin contraseña de sudo no puedo seguir: " + msg.err.Error()
+			return m, nil
+		}
+		return m, m.launch(msg.spec)
+
+	case lineMsg:
+		if m.run == nil || msg.run != m.run.id {
+			return m, nil
+		}
+		m.run.log.Add(msg.line)
+		m.refreshLog()
+		return m, listen(m.run.ch)
+
+	case doneMsg:
+		if m.run == nil || msg.run != m.run.id {
+			return m, nil
+		}
+		m.run.done, m.run.err, m.run.end = true, msg.err, time.Now()
+		m.run.log.Finish()
+		m.refreshLog()
+		if !m.run.spec.ForceDry && !m.eng.DryRun {
+			return m, m.eng.loadStatus(false)
+		}
+		return m, nil
+
+	case spinner.TickMsg:
+		var cmd tea.Cmd
+		m.spin, cmd = m.spin.Update(msg)
+		return m, cmd
+
+	case tea.KeyMsg:
+		return m, m.key(msg)
+	}
+	return m, nil
+}
+
+func (m *model) key(k tea.KeyMsg) tea.Cmd {
+	key := k.String()
+	if key == "ctrl+c" {
+		if m.run != nil && !m.run.done {
+			m.run.cancel()
+			m.flash = "Cancelado"
+			return nil
+		}
+		return tea.Quit
+	}
+	switch m.screen {
+	case screenHome:
+		switch key {
+		case "up", "k":
+			m.cursor = (m.cursor - 1 + len(m.menu)) % len(m.menu)
+		case "down", "j", "tab":
+			m.cursor = (m.cursor + 1) % len(m.menu)
+		case "enter", " ":
+			return m.menu[m.cursor].action(m)
+		case "d":
+			m.eng.DryRun = !m.eng.DryRun
+		case "s", "r":
+			m.fetched = false
+			return tea.Batch(m.eng.loadStatus(false), m.eng.loadStatus(true))
+		case "q", "esc":
+			return tea.Quit
+		default:
+			for i, it := range m.menu { // number shortcuts
+				if key == fmt.Sprint(i+1) {
+					m.cursor = i
+					return it.action(m)
+				}
+			}
+		}
+
+	case screenSteps:
+		switch key {
+		case "up", "k":
+			m.stepCursor = (m.stepCursor - 1 + len(m.steps)) % len(m.steps)
+		case "down", "j", "tab":
+			m.stepCursor = (m.stepCursor + 1) % len(m.steps)
+		case " ", "x":
+			s := m.steps[m.stepCursor]
+			m.selected[s] = !m.selected[s]
+		case "a":
+			all := true
+			for _, s := range m.steps {
+				all = all && m.selected[s]
+			}
+			for _, s := range m.steps {
+				m.selected[s] = !all
+			}
+		case "d":
+			m.eng.DryRun = !m.eng.DryRun
+		case "enter":
+			return m.runInstall()
+		case "esc", "q":
+			m.screen = screenHome
+		}
+
+	case screenProfile:
+		ps := m.profiles()
+		switch key {
+		case "up", "k":
+			m.profCursor = (m.profCursor - 1 + len(ps)) % len(ps)
+		case "down", "j", "tab":
+			m.profCursor = (m.profCursor + 1) % len(ps)
+		case "enter", " ":
+			return m.pickProfile(ps[m.profCursor])
+		case "esc", "q":
+			m.screen = screenHome
+		}
+
+	case screenRun:
+		r := m.run
+		switch key {
+		case "esc", "q":
+			if r.done {
+				m.screen = screenHome
+				m.run = nil
+			}
+			return nil
+		case "enter", "y":
+			if r.done && r.err == nil && r.spec.Next != nil {
+				return m.startRun(*r.spec.Next)
+			}
+			if r.done && key == "enter" {
+				m.screen = screenHome
+				m.run = nil
+			}
+			return nil
+		case "r":
+			if r.done {
+				return m.startRun(r.spec)
+			}
+		case "a":
+			if r.done && r.spec.Doctor {
+				c := exec.Command("sh", "-c", `"$0" doctor --ai; printf '\n↩  Enter para volver a dot… '; read _`, m.eng.dot())
+				return tea.ExecProcess(c, func(error) tea.Msg { return nil })
+			}
+		case "m":
+			if r.done && r.spec.Doctor && m.status["sync"] == "diverged" {
+				return m.startMigrate()
+			}
+		case "f":
+			m.follow = !m.follow
+			if m.follow {
+				m.vp.GotoBottom()
+			}
+		default:
+			var cmd tea.Cmd
+			m.vp, cmd = m.vp.Update(k)
+			m.follow = m.vp.AtBottom()
+			return cmd
+		}
+	}
+	return nil
+}
+
+func (m *model) resize() {
+	w := max(m.w-4, 20)
+	m.bar.Width = min(w, 60)
+	m.vp.Width = w
+	// header(5) + title(2) + progress(2) + sections + help(2)
+	used := 11 + m.sectionRows()
+	m.vp.Height = max(m.h-used, 5)
+}
+
+func (m *model) sectionRows() int {
+	if m.run == nil || m.run.spec.Doctor {
+		return 0
+	}
+	return min(len(m.run.log.Sections), 6) + 1
+}
+
+func (m *model) refreshLog() {
+	if m.run == nil {
+		return
+	}
+	m.resize()
+	var b strings.Builder
+	for _, l := range m.run.log.All() {
+		b.WriteString(renderLine(l, m.vp.Width))
+		b.WriteByte('\n')
+	}
+	content := strings.TrimRight(b.String(), "\n")
+	m.vp.SetContent(content)
+	// Grow with the log up to the space left on screen, instead of a tall empty box.
+	m.vp.Height = max(min(strings.Count(content, "\n")+1, m.vp.Height), 1)
+	if m.follow {
+		m.vp.GotoBottom()
+	}
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}

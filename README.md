@@ -1,6 +1,7 @@
 # dotfiles
 
 [![CI](https://github.com/Esteam85/dotfiles/actions/workflows/ci.yml/badge.svg)](https://github.com/Esteam85/dotfiles/actions/workflows/ci.yml)
+[![E2E macOS](https://github.com/Esteam85/dotfiles/actions/workflows/e2e-macos.yml/badge.svg)](https://github.com/Esteam85/dotfiles/actions/workflows/e2e-macos.yml)
 [![Release](https://img.shields.io/github/v/release/Esteam85/dotfiles)](https://github.com/Esteam85/dotfiles/releases)
 
 Mi entorno de macOS (Apple Silicon) en un comando: zsh, git, Homebrew, macOS,
@@ -25,8 +26,12 @@ curl -fsSL …/bootstrap.sh | DOTFILES_REF=v1.0.0 bash
 curl -fsSL …/bootstrap.sh | bash -s -- --skip macos,colima
 ```
 
-Después: copia tu llave SSH (`~/.ssh/github-esteam85`) desde 1Password,
-`gh auth login`, y corre `dot doctor`.
+El paso `secrets` trae tu llave SSH y tus `~/.*.local` desde el gestor de
+contraseñas del perfil (ver abajo). Después solo queda `gh auth login` y `dot doctor`.
+
+Cada semana, en cada release y en cada PR que toca el instalador, GitHub Actions
+corre este bootstrap en un macOS limpio y revisa que todo quede bien
+(symlinks, zsh, la TUI, que cada paquete del Brewfile siga existiendo).
 
 ## 🔄 Mac que ya tiene los dotfiles
 
@@ -77,12 +82,29 @@ llaves, registries internos, CLIs y repos privados) vive solo en esa Mac:
 | `~/.gitconfig.local` | email y llave del trabajo, URLs, hooks |
 | `~/.Brewfile.local` | paquetes que solo usa esa Mac |
 
+### 🔐 Secretos: Bitwarden (personal) y 1Password (work)
+
+`profiles/<perfil>/secrets.txt` dice qué gestor usa el perfil y qué archivos
+trae: la llave SSH y los tres `~/.*.local`. En Bitwarden se guardan como notas
+seguras y en 1Password como documentos, con nombres genéricos
+(`dotfiles/zshrc.local`, …): el repo no sabe nada de tu empresa.
+
+```sh
+dot secrets        # qué hay en este Mac y qué falta
+dot secrets push   # guarda los archivos de este Mac en el gestor (la primera vez)
+dot secrets pull   # los restaura en un Mac nuevo (lo hace solo `dot install`)
+```
+
+Pide la contraseña maestra cuando hace falta; lo que ya existe y es distinto se
+respalda como `*.backup.<fecha>`.
+
 ### Configurar la Mac del trabajo
 
 ```sh
 cd ~/.dotfiles && git pull
 bin/dot profile work
 # copia tus archivos privados a ~/.zshrc.local, ~/.gitconfig.local, ~/.Brewfile.local
+# (una sola vez; después: dot secrets push, y las próximas Macs los traen solas)
 ./install.sh link && exec zsh && dot doctor
 dot install bundle apps
 ```
@@ -106,12 +128,13 @@ compila con Go si lo tienes, o baja el binario de la release.
 | Comando | Qué hace |
 |---|---|
 | `dot` | Abre la TUI (si está instalada; si no, la ayuda) |
-| `dot install [paso…]` | Setup completo o solo algunos pasos: `xcode brew submodules omz bundle tui link dirs macos apps colima vscode` |
+| `dot install [paso…]` | Setup completo o solo algunos pasos: `xcode brew submodules omz bundle secrets tui link dirs macos apps colima vscode` |
 | `dot update` | Trae la última versión y la aplica |
 | `dot migrate [--profile p]` | Pone al día un clon viejo o divergido (respalda antes) |
 | `dot doctor [--ai]` | Revisa que todo esté bien (incluso si el clon divergió); `--ai` le pide a Claude el diagnóstico y los comandos para arreglarlo |
 | `dot status [--porcelain]` | Versión, perfil, rama y si el clon está al día con GitHub |
 | `dot link` | Solo symlinks (`symlinks/links.txt` + `profiles/<perfil>/links.txt`) |
+| `dot secrets [pull\|push]` | Llaves SSH y `~/.*.local` desde Bitwarden / 1Password |
 | `dot uninstall` | Quita los symlinks y restaura los backups (el repo, los paquetes y tus `*.local` quedan) |
 | `dot profile [personal\|work]` | Ver o cambiar el perfil de esta Mac |
 | `dot check` | ¿Hay una release nueva? |

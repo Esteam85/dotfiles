@@ -11,6 +11,7 @@ and released with semver tags. Read this before changing anything.
 | `lib/common.sh` | Logging, `run` (honors `DRY_RUN=1`), helpers |
 | `lib/steps.sh` | Install steps (`ALL_STEPS`). Each one is idempotent |
 | `lib/links.sh` + `symlinks/links.txt` | Symlink manifest: `repo/path -> $HOME/dest` |
+| `lib/secrets.sh` + `profiles/*/secrets.txt` | SSH keys and `~/.*.local` from Bitwarden (personal) / 1Password (work) |
 | `bootstrap.sh` | `curl … \| bash` entry point for a brand-new Mac |
 | `install.sh` | Backwards-compatible alias of `dot install` |
 | `shell/zsh/.zshenv` `.zprofile` `.zshrc` | zsh entry points (vars / PATH / interactive) |
@@ -19,7 +20,7 @@ and released with semver tags. Read this before changing anything.
 | `mac/brew/Brewfile` | Curated package list, grouped by category |
 | `mac/macos.sh` | `defaults write` settings |
 | `mac/docker/colima.sh` | Colima VM (never deletes it) |
-| `profiles/<name>/` | Per-machine layer: `zshrc.zsh`, `gitconfig`, `Brewfile`, `links.txt` (`personal`, `work`) |
+| `profiles/<name>/` | Per-machine layer: `zshrc.zsh`, `gitconfig`, `Brewfile`, `links.txt`, `secrets.txt` (`personal`, `work`) |
 | `mac/duti/`, `mac/aerospace/` | Default apps per extension; AeroSpace window manager config |
 | `claude/` | Global Claude Code config, linked into `~/.claude/` |
 | `.claude/skills/` | Skills for maintaining this repo |
@@ -37,7 +38,9 @@ and released with semver tags. Read this before changing anything.
   `~/.gitconfig.local` or `~/.Brewfile.local`.
 - **Shared vs per-machine**: generic per-machine differences go in `profiles/<name>/`
   (`personal`, `work`), chosen with `dot profile` and saved in `~/.config/dotfiles/profile`
-  (default `personal`). Every profile has the same four files (the smoke test checks it).
+  (default `personal`). Every profile has the same five files (the smoke test checks it).
+- Secrets never go in the repo: `secrets.txt` only lists generic vault item names.
+- Third-party taps must be trusted (`brew trust`); `step_bundle` trusts the Brewfiles' taps.
 - New dotfile to manage → add a line to `symlinks/links.txt` (or the profile's `links.txt`).
 - New package → add it to the right section of `mac/brew/Brewfile` with `brew`/`cask`.
   Never regenerate it with `brew bundle dump` (it pulls in every dependency).
@@ -55,6 +58,7 @@ shellcheck -x bin/dot lib/*.sh install.sh bootstrap.sh mac/*.sh mac/docker/*.sh 
 for f in shell/zsh/.z* shell/*.zsh shell/*.sh profiles/*/zshrc.zsh; do zsh -n "$f"; done
 bash tests/smoke.sh          # runs `dot link` against a fake $HOME
 bash tests/no-private.sh     # no /Users/<name> paths or non-personal emails
+# tests/e2e-macos.sh runs in CI after bootstrap on a clean macOS (e2e-macos.yml)
 (cd tui && gofmt -l . && go vet ./... && go test ./...)
 dot doctor                   # on the real machine
 ```

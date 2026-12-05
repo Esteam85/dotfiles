@@ -51,7 +51,7 @@ dot profile work >/dev/null
 
 echo "== every profile has the same files"
 for p in "$REPO"/profiles/*/; do
-  for f in Brewfile gitconfig links.txt zshrc.zsh; do [[ -f "$p$f" ]] || fail "$p$f missing"; done
+  for f in Brewfile gitconfig links.txt secrets.txt zshrc.zsh; do [[ -f "$p$f" ]] || fail "$p$f missing"; done
 done
 
 echo "== unknown step is rejected"
@@ -95,5 +95,57 @@ grep -q notes.txt <<<"$(tar tzf "$b/untracked.tgz")" || fail "untracked files no
 [[ "$(readlink "$HOME/.zshrc")" == "$WORK/old/shell/zsh/.zshrc" ]] || fail "not relinked after migrate"
 [[ "$(cat "$HOME/.config/dotfiles/profile")" == work ]] || fail "profile not saved"
 grep -q '^sync=in-sync$' <<<"$(DOTFILES_PATH="$WORK/old" "$WORK/old/bin/dot" status --porcelain)" || fail "status after migrate"
+
+echo "== secrets: push then pull through fake bw and op CLIs"
+STUBS="$WORK/stubs" VAULT="$WORK/vault"
+mkdir -p "$STUBS" "$VAULT"
+# Fake Bitwarden CLI: items are files in $VAULT, the item id is its name.
+cat >"$STUBS/bw" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+V="$FAKE_VAULT"; key() { printf '%s' "$1" | tr '/' '_'; }
+case "$1 ${2:-}" in
+  "status "*) echo '{"status":"unlocked"}' ;;
+  "sync "*) ;;
+  "get notes") cat "$V/$(key "$3")" 2>/dev/null || exit 1 ;;
+  "get template") echo '{"type":1,"name":"","notes":null,"login":{}}' ;;
+  "get item") jq -n --arg n "$3" --rawfile notes "$V/$(key "$3")" '{id: $n, name: $n, notes: $notes}' ;;
+  "list items") for f in "$V"/*; do [[ -e "$f" ]] && basename "$f"; done | tr '_' '/' | jq -R . | jq -s 'map({id: ., name: .})' ;;
+  "encode "*) base64 ;;
+  "create item" | "edit item") j="$(base64 -d)"; jq -j .notes <<<"$j" >"$V/$(key "$(jq -r .name <<<"$j")")" ;;
+esac
+EOF
+cat >"$STUBS/op" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+V="$FAKE_VAULT"; key() { printf '%s' "$1" | tr '/' '_'; }
+case "$1 ${2:-}" in
+  "whoami "*) echo fake ;;
+  "document get") cat "$V/$(key "$3")" 2>/dev/null || exit 1 ;;
+  "document edit") cp "$4" "$V/$(key "$3")" ;;
+  "document create") cp "$3" "$V/$(key "$5")" ;;
+esac
+EOF
+chmod +x "$STUBS/bw" "$STUBS/op"
+for p in personal work; do
+  rm -rf "${VAULT:?}"/* "$HOME/.ssh"
+  mkdir -p "$HOME/.ssh"
+  printf 'KEY-%s\n' "$p" >"$HOME/.ssh/github-esteam85"
+  echo "export FROM=$p" >"$HOME/.zshrc.local"
+  echo "$p" >"$HOME/.config/dotfiles/profile"
+  PATH="$STUBS:$PATH" FAKE_VAULT="$VAULT" dot secrets push >/dev/null
+  [[ -s "$VAULT/dotfiles_zshrc.local" ]] || fail "$p: push did not store zshrc.local"
+  rm -rf "$HOME/.ssh" "$HOME/.zshrc.local"
+  echo "stale" >"$HOME/.gitconfig.local"
+  PATH="$STUBS:$PATH" FAKE_VAULT="$VAULT" dot secrets pull >/dev/null 2>&1
+  [[ "$(cat "$HOME/.ssh/github-esteam85")" == "KEY-$p" ]] || fail "$p: key not restored"
+  [[ -n "$(find "$HOME/.ssh/github-esteam85" -perm 600)" ]] || fail "$p: key mode"
+  [[ "$(cat "$HOME/.zshrc.local")" == "export FROM=$p" ]] || fail "$p: zshrc.local not restored"
+  [[ "$(cat "$HOME/.gitconfig.local")" == stale ]] || fail "$p: a file missing in the vault was overwritten"
+  before="$(find "$HOME" | sort)"
+  PATH="$STUBS:$PATH" FAKE_VAULT="$VAULT" dot secrets pull >/dev/null 2>&1
+  [[ "$(find "$HOME" | sort)" == "$before" ]] || fail "$p: second pull changed \$HOME"
+  rm -f "$HOME/.gitconfig.local"
+done
 
 echo "OK"

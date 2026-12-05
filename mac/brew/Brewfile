@@ -15,7 +15,7 @@ brew "zoxide"
 brew "ripgrep"
 brew "fd"
 brew "jq"
-brew "tldr"
+brew "tlrc"                # official tldr client (the old "tldr" formula was removed)
 brew "gnu-sed"
 brew "ccat"
 brew "pygments"            # used by the OMZ colorize plugin
@@ -40,7 +40,6 @@ brew "go"
 brew "golangci-lint"
 brew "mockery"
 brew "protoc-gen-go"
-brew "protoc-gen-gogofaster"
 brew "fnm"                 # Node versions (replaces nvm)
 brew "yarn"
 brew "vite"
@@ -71,12 +70,13 @@ cask "contexts"
 cask "memory-cleaner"
 cask "notion"
 cask "libreoffice"
-cask "kindle"
+# Kindle: the "kindle" cask was removed from Homebrew; install it from the Mac App Store.
 cask "spotify"
 cask "whatsapp"
 cask "discord"
 cask "elgato-stream-deck"
-cask "rar"
+# "rar" cask disabled by Homebrew (fails Gatekeeper); unar extracts .rar and more:
+brew "unar"
 
 # --- Profile packages ---------------------------------------------------------
 # brew strips most env vars, so read the saved profile (same logic as .zshenv).

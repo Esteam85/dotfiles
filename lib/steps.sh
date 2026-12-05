@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Install/update steps. Every step is idempotent: running it twice is safe.
 
-ALL_STEPS=(xcode brew submodules omz bundle tui link dirs macos apps colima vscode)
+ALL_STEPS=(xcode brew submodules omz bundle secrets tui link dirs macos apps colima vscode)
 
 step_xcode() {
   step "Xcode Command Line Tools"
@@ -46,10 +46,32 @@ step_omz() {
   ok "Oh My Zsh installed"
 }
 
+# Taps declared in the Brewfiles that apply to this Mac.
+brewfile_taps() {
+  sed -nE 's/^[[:space:]]*tap[[:space:]]+"([^"]+)".*/\1/p' "$DOTFILES_PATH/mac/brew/Brewfile" \
+    "$DOTFILES_PATH/profiles/$(dotfiles_profile)/Brewfile" "$HOME/.Brewfile.local" 2>/dev/null | sort -u
+}
+
+# Homebrew refuses formulae from third-party taps until they are trusted
+# (`brew trust`). Taps listed in our Brewfiles are trusted on purpose.
+trust_taps() {
+  brew trust --help >/dev/null 2>&1 || return 0 # older Homebrew: no trust model
+  local tap
+  while read -r tap; do
+    [[ -n "$tap" ]] || continue
+    if run brew tap --quiet "$tap" && run brew trust --tap "$tap" >/dev/null; then
+      info "trusted tap $tap"
+    else
+      warn "Could not tap/trust $tap"
+    fi
+  done < <(brewfile_taps)
+}
+
 step_bundle() {
   step "Brewfile packages"
   has brew || { warn "brew not found, skipped"; return; }
   local brewfile="$DOTFILES_PATH/mac/brew/Brewfile"
+  trust_taps
   if brew bundle check --no-upgrade --file="$brewfile" >/dev/null 2>&1; then
     ok "Everything in the Brewfile is installed"
   else
@@ -112,6 +134,13 @@ step_vscode() {
     info "installed $ext"
   done <"$DOTFILES_PATH/ides/vscode/extensions.txt"
   ok "Extensions in sync"
+}
+
+step_secrets() {
+  # shellcheck source=lib/secrets.sh
+  source "$DOTFILES_PATH/lib/secrets.sh"
+  step "Secrets: SSH keys and ~/.*.local ($(secrets_provider || true))"
+  secrets_pull
 }
 
 TUI_BIN="$HOME/.local/bin/dot-tui"

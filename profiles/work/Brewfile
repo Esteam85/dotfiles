@@ -1,3 +1,4 @@
 # Work Mac (generic tools only). Company-specific packages: ~/.Brewfile.local.
 brew "pyenv"
 brew "nvm"                 # keeps Node versions installed with nvm
+cask "1password-cli"       # dot secrets (provider: 1password)

@@ -1,0 +1,40 @@
+name: E2E macOS
+# Runs bootstrap.sh on a clean macOS like a brand-new Mac, then checks the result.
+# Weekly (catches Homebrew/macOS drift), on release tags, on PRs that touch the
+# installer, and on demand.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths: [bootstrap.sh, bin/**, lib/**, mac/**, profiles/**, symlinks/**, shell/**, tui/**, tests/e2e-macos.sh, .github/workflows/e2e-macos.yml]
+  workflow_dispatch:
+
+jobs:
+  bootstrap:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      # The PR's head commit (on its branch, so a fresh clone has it), else the pushed one.
+      DOTFILES_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Bootstrap like a new Mac
+        # bundle (100+ apps) is validated below instead of installed; colima
+        # needs nested virtualization; secrets need a real vault.
+        run: bash src/bootstrap.sh --skip bundle,secrets,colima
+      - name: Check the result
+        run: bash "$HOME/.dotfiles/tests/e2e-macos.sh"
+      - name: Second run is a no-op (idempotent)
+        run: |
+          out="$("$HOME/.dotfiles/bin/dot" install link dirs tui 2>&1)"
+          echo "$out"
+          if grep -E '^ +(linked|backup) ' <<<"$out"; then
+            echo "::error::the second run changed symlinks"; exit 1
+          fi
+          grep -q 'already installed' <<<"$out" || { echo "::error::dot-tui was rebuilt"; exit 1; }

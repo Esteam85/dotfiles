@@ -13,7 +13,7 @@ import (
 // `DOT_TUI_SHOW=1 go test -run TestRender -v` to see them.
 func TestRenderScreens(t *testing.T) {
 	st := parseStatus([]byte("version=1.0.0\nlatest=1.1.0\nprofile=work\nprofile_saved=1\nprofiles=personal work\n" +
-		"branch=main\ndirty=2\nsync=diverged\nsteps=xcode brew submodules omz bundle tui link dirs macos apps colima vscode\nmacos=27.0\narch=arm64\n"))
+		"branch=main\ndirty=2\nsync=diverged\nsteps=xcode brew submodules omz bundle secrets tui link dirs macos apps colima vscode\nmacos=27.0\narch=arm64\n"))
 	for _, size := range [][2]int{{110, 40}, {60, 30}} {
 		m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -71,4 +71,15 @@ func TestStartupFlow(t *testing.T) {
 	if m.screen != screenSteps || m.profile != "personal" || len(m.steps) == 0 {
 		t.Fatalf("after picking a profile the step list opens: screen=%v", m.screen)
 	}
+}
+
+func TestInstallDefersSecrets(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent"}, "")
+	m.status = parseStatus([]byte("profile_saved=1\nsteps=bundle secrets link\n"))
+	m.startInstall()
+	m.eng.DryRun = true // dry-run keeps secrets in the stream (it never prompts)
+	if m.runInstall(); m.run == nil || len(m.run.spec.Then) != 0 || m.run.spec.Total != 3 {
+		t.Fatalf("dry-run install should stream all 3 steps")
+	}
+	m.run.cancel()
 }

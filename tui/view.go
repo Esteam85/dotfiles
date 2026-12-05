@@ -124,7 +124,7 @@ func (m *model) viewHome() string {
 		num := sDim.Render(fmt.Sprintf("%d ", i+1))
 		title := it.title + strings.Repeat(" ", titleW-lipgloss.Width(it.title))
 		desc := sDim.Render(it.desc)
-		if i == 3 && m.status["sync"] == "diverged" {
+		if it.title == "Migrar un Mac viejo" && m.status["sync"] == "diverged" {
 			desc = sErr.Render(it.desc)
 		}
 		if i == m.cursor {

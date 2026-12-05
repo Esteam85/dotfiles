@@ -41,6 +41,9 @@ type RunSpec struct {
 	ForceDry bool // preview: always --dry-run
 	Next     *RunSpec
 	Doctor   bool
+	// Then runs `dot <Then...>` in the normal terminal once the stream ends
+	// (password managers need to prompt for the master password).
+	Then []string
 }
 
 type runState struct {
@@ -96,6 +99,7 @@ var stepInfo = map[string]string{
 	"submodules": "Plugins de zsh (submódulos git)",
 	"omz":        "Oh My Zsh",
 	"bundle":     "Paquetes y apps del Brewfile (+ el del perfil)",
+	"secrets":    "Llaves SSH y ~/.*.local desde Bitwarden / 1Password",
 	"tui":        "Esta TUI (dot-tui)",
 	"link":       "Symlinks: zsh, git, VS Code, Claude…",
 	"dirs":       "Carpetas: ~/Development, ~/go, ~/.kube, ~/.aws",
@@ -123,6 +127,7 @@ func newModel(eng Engine, flow string) *model {
 		{"🩺", "Doctor", "Revisa que todo esté en orden", (*model).startDoctor},
 		{"🧳", "Migrar un Mac viejo", "Respalda, pasa a origin/main y limpia symlinks viejos", (*model).startMigrate},
 		{"👤", "Perfil", "Cambia entre personal / work", (*model).startProfile},
+		{"🔐", "Secretos", "Llaves SSH y ~/.*.local desde Bitwarden / 1Password", (*model).startSecrets},
 		{"🔗", "Re-enlazar symlinks", "dot link", (*model).startLink},
 		{"🧹", "Desinstalar", "Quita los symlinks y restaura los backups", (*model).startUninstall},
 		{"🤖", "Abrir Claude en el repo", "dot ai", (*model).startAI},
@@ -144,7 +149,7 @@ func (m *model) startInstall() tea.Cmd {
 	}
 	m.steps = m.status.List("steps")
 	if len(m.steps) == 0 {
-		m.steps = []string{"xcode", "brew", "submodules", "omz", "bundle", "tui", "link", "dirs", "macos", "apps", "colima", "vscode"}
+		m.steps = []string{"xcode", "brew", "submodules", "omz", "bundle", "secrets", "tui", "link", "dirs", "macos", "apps", "colima", "vscode"}
 	}
 	if len(m.selected) == 0 {
 		for _, s := range m.steps {
@@ -171,11 +176,20 @@ func (m *model) runInstall() tea.Cmd {
 	if m.profile != "" {
 		env = append(env, "DOTFILES_PROFILE="+m.profile)
 	}
-	return m.startRun(RunSpec{
-		Title: "Instalando " + plural(len(chosen), "paso", "pasos"),
-		Args:  append([]string{"install"}, chosen...),
-		Env:   env, Total: len(chosen), Sudo: true,
-	})
+	spec := RunSpec{Sudo: true, Env: env}
+	streamed := chosen
+	if !m.eng.DryRun && m.selected["secrets"] {
+		// The vault prompts for a password: run that step in the terminal at the end.
+		streamed = without(chosen, "secrets")
+		spec.Then = []string{"secrets", "pull"}
+	}
+	if len(streamed) == 0 {
+		return m.runInteractive(spec.Then...)
+	}
+	spec.Title = "Instalando " + plural(len(streamed), "paso", "pasos")
+	spec.Args = append([]string{"install"}, streamed...)
+	spec.Total = len(streamed)
+	return m.startRun(spec)
 }
 
 func (m *model) startUpdate() tea.Cmd {
@@ -197,6 +211,33 @@ func (m *model) startUninstall() tea.Cmd {
 
 func (m *model) startMigrate() tea.Cmd { m.openProfile(forMigrate); return nil }
 func (m *model) startProfile() tea.Cmd { m.openProfile(forSwitch); return nil }
+
+func (m *model) startSecrets() tea.Cmd {
+	script := `"$0" secrets
+printf '\n[t] traer del gestor · [s] subir los de este Mac · Enter volver: '
+read -r a
+case "$a" in t | T) "$0" secrets pull ;; s | S) "$0" secrets push ;; *) exit 0 ;; esac
+printf '\n↩  Enter para volver a dot… '
+read -r _`
+	return tea.ExecProcess(exec.Command("sh", "-c", script, m.eng.dot()), func(error) tea.Msg { return reloadMsg{} })
+}
+
+// runInteractive runs `dot args...` in the normal terminal and waits for Enter.
+func (m *model) runInteractive(args ...string) tea.Cmd {
+	script := `"$0" "$@"; printf '\n↩  Enter para volver a dot… '; read -r _`
+	c := exec.Command("sh", append([]string{"-c", script, m.eng.dot()}, args...)...)
+	return tea.ExecProcess(c, func(error) tea.Msg { return reloadMsg{} })
+}
+
+func without(list []string, drop string) []string {
+	var out []string
+	for _, s := range list {
+		if s != drop {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 func (m *model) startAI() tea.Cmd {
 	return tea.ExecProcess(exec.Command(m.eng.dot(), "ai"), func(error) tea.Msg { return reloadMsg{} })
@@ -326,6 +367,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.run.done, m.run.err, m.run.end = true, msg.err, time.Now()
 		m.run.log.Finish()
 		m.refreshLog()
+		if then := m.run.spec.Then; len(then) > 0 && msg.err == nil {
+			return m, m.runInteractive(then...)
+		}
 		if !m.run.spec.ForceDry && !m.eng.DryRun {
 			return m, m.eng.loadStatus(false)
 		}

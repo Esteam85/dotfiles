@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org). New entries are generated from
 Conventional Commits by `dot release`.
 
+
+## [v1.1.0](https://github.com/Esteam85/dotfiles/compare/v1.0.0...HEAD) (2026-12-05)
+
+### Features
+
+* **dot:** add migrate, uninstall, status and the tui step
+([916efea](https://github.com/Esteam85/dotfiles/commit/916efea39c053b8c6867c95cf8204b13f8826f8b))
+* **tui:** add dot-tui, a Bubble Tea front-end for dot
+([b1873ab](https://github.com/Esteam85/dotfiles/commit/b1873ab19cf50b7691c5d42e3f011d55984ec803))
+
 ## v1.0.0 (2026-12-05)
 
 The "next level" release: one-command setup, painless updates, semver releases

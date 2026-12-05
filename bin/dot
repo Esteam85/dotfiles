@@ -25,6 +25,7 @@ ${C_BOLD}Usage${C_RESET}
   dot status [--porcelain] [--fetch]
                              Version, profile, repo sync state (key=value with --porcelain)
   dot link                   Only (re)create the symlinks
+  dot secrets [pull|push]    SSH keys and ~/.*.local from Bitwarden/1Password (per profile)
   dot uninstall              Remove the symlinks and restore the backups (repo and apps stay)
   dot tui                    Open the TUI explicitly
   dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
@@ -290,10 +291,22 @@ cmd_status() {
     "macos=$(sw_vers -productVersion 2>/dev/null || uname -s)"
     "arch=$(uname -m)"
     "brew=$(has brew && echo 1 || echo 0)"
+    "secrets=$(awk '$1 == "provider" { print $2; exit }' "$DOTFILES_PATH/profiles/$(dotfiles_profile)/secrets.txt" 2>/dev/null || true)"
   )
   if ((porcelain)); then printf '%s\n' "${kv[@]}"; return; fi
   local line
   for line in "${kv[@]}"; do printf '%s%-14s%s %s\n' "$C_BOLD" "${line%%=*}" "$C_RESET" "${line#*=}"; done
+}
+
+cmd_secrets() {
+  # shellcheck source=lib/secrets.sh
+  source "$DOTFILES_PATH/lib/secrets.sh"
+  case "${1:-status}" in
+    pull) step "Restoring secrets from $(secrets_provider)"; secrets_pull ;;
+    push) step "Saving this Mac's secrets to $(secrets_provider)"; secrets_push ;;
+    status) secrets_status ;;
+    *) die "Usage: dot secrets [status|pull|push]" ;;
+  esac
 }
 
 cmd_uninstall() {
@@ -472,7 +485,7 @@ main() {
     if [[ -t 0 && -t 1 ]] && tui_path >/dev/null; then cmd=tui; else cmd=help; fi
   fi
   case "$cmd" in
-    install | update | migrate | doctor | status | link | uninstall | profile | check | version | release | ai | edit | tui)
+    install | update | migrate | doctor | status | link | secrets | uninstall | profile | check | version | release | ai | edit | tui)
       "cmd_$cmd" "$@" ;;
     -v | --version) cmd_version ;;
     help | -h | --help) usage ;;

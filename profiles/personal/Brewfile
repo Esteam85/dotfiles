@@ -2,6 +2,7 @@
 tap "heroku/brew"
 
 brew "yq"
+brew "bitwarden-cli"       # dot secrets (provider: bitwarden)
 brew "python@3.12"
 brew "rust"
 brew "hugo"

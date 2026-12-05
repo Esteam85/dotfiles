@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Install/update steps. Every step is idempotent: running it twice is safe.
 
-ALL_STEPS=(xcode brew submodules omz bundle tui link dirs macos apps colima vscode)
+ALL_STEPS=(xcode brew submodules omz bundle secrets tui link dirs macos apps colima vscode)
 
 step_xcode() {
   step "Xcode Command Line Tools"
@@ -134,6 +134,13 @@ step_vscode() {
     info "installed $ext"
   done <"$DOTFILES_PATH/ides/vscode/extensions.txt"
   ok "Extensions in sync"
+}
+
+step_secrets() {
+  # shellcheck source=lib/secrets.sh
+  source "$DOTFILES_PATH/lib/secrets.sh"
+  step "Secrets: SSH keys and ~/.*.local ($(secrets_provider || true))"
+  secrets_pull
 }
 
 TUI_BIN="$HOME/.local/bin/dot-tui"

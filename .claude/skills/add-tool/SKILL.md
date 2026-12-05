@@ -1,0 +1,27 @@
+---
+name: add-tool
+description: Add a new tool, app, alias, function, dotfile or macOS setting to these dotfiles the right way. Use when the user says "agrega/add X", "instala X en todas mis Macs", "quiero un alias para…".
+---
+
+# Add something to the dotfiles
+
+Pick the right home, change only that, and verify. First decide: is it for **every
+Mac** (shared files below) or **only this one**? Machine-only things go in
+`profiles/<profile>/` (`zshrc.zsh`, `gitconfig`, `Brewfile`, `links.txt`); see the
+active one with `dot profile`.
+
+| Request | Where |
+|---|---|
+| CLI tool / app | `mac/brew/Brewfile`, in the matching section. Check the exact name with `brew info <name>` / `brew info --cask <name>`; add the tap line at the top if it is a third-party tap. |
+| Alias | `shell/aliases.sh`, in the matching group. Check it does not shadow a command (`type <name>`). |
+| Shell function / keybinding | `shell/functions.sh` (AI-related ones in `shell/ai.zsh`). |
+| Environment variable | `shell/exports.sh`; PATH entries in `shell/zsh/.zprofile`. |
+| Config file to sync (e.g. `~/.config/foo/config`) | Copy it into the repo (e.g. `config/foo/config`), add `config/foo/config -> $HOME/.config/foo/config` to `symlinks/links.txt`, run `dot link`. |
+| macOS setting | `mac/macos.sh`: `defaults write` with the full value (idempotent). |
+| VS Code extension | `ides/vscode/extensions.txt`. |
+| Secret / work-only | `~/.zshrc.local`, never the repo. |
+
+Then:
+1. Apply it on this machine (`brew install …`, `dot link`, `dot install macos`, or `exec zsh`).
+2. Run the checks from CLAUDE.md ("Verify before finishing").
+3. Suggest a conventional commit, e.g. `feat(brew): add ripgrep`.

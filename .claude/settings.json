@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dot doctor)",
+      "Bash(dot version)",
+      "Bash(dot check:*)",
+      "Bash(dot --dry-run:*)",
+      "Bash(shellcheck:*)",
+      "Bash(bash tests/smoke.sh)",
+      "Bash(zsh -n:*)",
+      "Bash(convco check:*)",
+      "Bash(convco version:*)",
+      "Bash(brew bundle check:*)",
+      "Bash(brew info:*)"
+    ]
+  }
+}

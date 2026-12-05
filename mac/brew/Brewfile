@@ -15,7 +15,7 @@ brew "zoxide"
 brew "ripgrep"
 brew "fd"
 brew "jq"
-brew "tldr"
+brew "tlrc"                # official tldr client (the old "tldr" formula was removed)
 brew "gnu-sed"
 brew "ccat"
 brew "pygments"            # used by the OMZ colorize plugin
@@ -40,7 +40,6 @@ brew "go"
 brew "golangci-lint"
 brew "mockery"
 brew "protoc-gen-go"
-brew "protoc-gen-gogofaster"
 brew "fnm"                 # Node versions (replaces nvm)
 brew "yarn"
 brew "vite"

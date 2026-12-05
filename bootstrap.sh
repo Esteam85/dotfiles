@@ -52,7 +52,7 @@ if [[ -d "$DOTFILES_PATH/.git" ]]; then
   fi
   "${g[@]}" submodule update --init --recursive --quiet || true
 else
-  say "Cloning dotfiles into $DOTFILES_PATH…"
+  say "Cloning dotfiles into ${DOTFILES_PATH}…"
   git clone --recurse-submodules "$REPO_URL" "$DOTFILES_PATH"
 fi
 
@@ -78,7 +78,7 @@ if (($# == 0)) && has_tty; then
 fi
 
 # 4. Classic, non-interactive path (also used with arguments, e.g. --skip macos).
-say "Running dot $flow…"
+say "Running dot ${flow}…"
 if [[ "$flow" == migrate ]]; then set -- migrate "$@"; else set -- install "$@"; fi
 if has_tty; then
   exec "$dot" "$@" </dev/tty

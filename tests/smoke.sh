@@ -139,7 +139,7 @@ for p in personal work; do
   echo "stale" >"$HOME/.gitconfig.local"
   PATH="$STUBS:$PATH" FAKE_VAULT="$VAULT" dot secrets pull >/dev/null 2>&1
   [[ "$(cat "$HOME/.ssh/github-esteam85")" == "KEY-$p" ]] || fail "$p: key not restored"
-  [[ "$(stat -f %Lp "$HOME/.ssh/github-esteam85" 2>/dev/null || stat -c %a "$HOME/.ssh/github-esteam85")" == 600 ]] || fail "$p: key mode"
+  [[ -n "$(find "$HOME/.ssh/github-esteam85" -perm 600)" ]] || fail "$p: key mode"
   [[ "$(cat "$HOME/.zshrc.local")" == "export FROM=$p" ]] || fail "$p: zshrc.local not restored"
   [[ "$(cat "$HOME/.gitconfig.local")" == stale ]] || fail "$p: a file missing in the vault was overwritten"
   before="$(find "$HOME" | sort)"

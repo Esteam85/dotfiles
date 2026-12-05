@@ -1,10 +1,16 @@
+# Login shell: PATH setup. (Runs after macOS path_helper, so our order wins.)
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
 
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
-# Local bin (claude, git-ai, etc.)
-export PATH="$HOME/.local/bin:$PATH"
-
-
-# Added by Toolbox App
-export PATH="$PATH:$HOME/Library/Application Support/JetBrains/Toolbox/scripts"
-
+typeset -U path  # no duplicate PATH entries
+path=(
+  "$DOTFILES_PATH/bin"     # the `dot` CLI
+  "$HOME/.local/bin"
+  "$HOME/go/bin"
+  $path
+  "$HOME/Library/Application Support/JetBrains/Toolbox/scripts"
+)
+export PATH

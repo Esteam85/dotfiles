@@ -1,0 +1,20 @@
+# Personal Mac only. Included from mac/brew/Brewfile.
+tap "heroku/brew"
+
+brew "yq"
+brew "python@3.12"
+brew "rust"
+brew "hugo"
+brew "act"                 # run GitHub Actions locally
+
+# Cloud & k8s (side projects)
+brew "awscli"
+brew "aws-cdk"
+brew "kubernetes-cli"
+brew "kubectx"
+brew "minikube"
+brew "flyctl"
+brew "heroku/brew/heroku"
+brew "mongosh"
+
+cask "hp-easy-start"

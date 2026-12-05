@@ -1,46 +1,20 @@
+# Homebrew <-> Brewfile. The Brewfile is curated by hand (top-level packages
+# only), so it is never regenerated with `brew bundle dump`.
+function import_apps() {
+  dot install bundle
+}
+
 function export_apps() {
-brew services stop --all
-brew bundle dump --file="$HOMEBREW_BUNDLE_FILE" --force
-echo "Homebrew apps exportded..."
+  echo "Installed but not in the Brewfile ($HOMEBREW_BUNDLE_FILE):"
+  brew bundle cleanup --file="$HOMEBREW_BUNDLE_FILE" | grep -v -e '^Would' -e '^Run '
+  echo "Add the ones you want to keep to the Brewfile (or: dot ai 'add <pkg> to the Brewfile')."
 }
 
-function import_apps(){
-brew services stop --all
-brew bundle --file="$HOMEBREW_BUNDLE_FILE" --force
-echo "Homebrew apps imported..."
-}
-
-# most used alias
-function zsh_stats() { 
- fc -l 1 | awk '{CMD[$2]++;count++;} END { for (a in CMD)	print CMD[a] " " CMD[a]/count*100 "% " a;}' | grep -v "./" | column -c3 -s " " -t | sort -nr | nl | head -n25; 
-}
-
-# reverse search for used lastest commands, alike history 
-_reverse_search() {
-  local selected_command=$(fc -rl 1 | awk '{$1="";print substr($0,2)}' | fzf)
-  LBUFFER=$selected_command
-}
-
+# Ctrl+O: fuzzy-pick a subdirectory and cd into it.
 _display_dirmove() {
-  dirtomove=$(ls | fzf)
-  cd "$dirtomove"
+  local dir
+  dir="$(command find . -mindepth 1 -maxdepth 1 -type d -not -name '.git' | sed 's#^\./##' | fzf)" || return
+  cd "$dir" && zle reset-prompt
 }
-
-# client-labs
-function pipeline_to_dev() {
-  echo "🤖 Starting Pipeline to Dev ⭐🏃‍♂️"
-  colima start
-  echo "🤖 Colima started ✅"
-  make login-aws-ecr aws_account=000000000000
-  echo "🤖 Login to AWS finished ✅"
-  make push-deployment-ecr stage_client=staging aws_account=000000000000
-  echo "🤖 Push image to ECR finished ✅"
-  make apply-deployment-k8s stage_client=staging aws_account=000000000000 ns-k8s=client-dev
-  echo "🤖 Deployed to Dev finished ✅🚀"
-}
-
-function deploy_to_qa() {
-  echo "🤖🚀 Deploying to QA ⭐🏃‍♂️"
-  make apply-deployment-k8s stage_client=staging aws_account=000000000000 ns-k8s=client-qa
-  echo "🤖🚀 Deployed to Dev finished ✅🚀"
-}
+zle -N _display_dirmove
+bindkey '^o' _display_dirmove

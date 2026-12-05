@@ -1,26 +1,58 @@
+# Global git config shared by every Mac. Managed by ~/.dotfiles.
 [user]
-  name = Esteban Contreras Tapia
-	email = work@example.com
-	signingkey = $HOME/.ssh/work.pub
-
+	name = Esteban Contreras
+	email = contacto@econtreras.net
+	signingkey = ~/.ssh/github-esteam85.pub
 [init]
-  defaultBranch = main
-
-[url "git@github.com:"]
-  insteadOf = https://github.com/
-  insteadOf = git://github.com/
-  insteadOf = https://github.com//
-
-[url "ssh://git@github.com/"]
-  insteadOf = https://github.com/
-
-[includeIf "gitdir:~/Development/work/"]
-  path = ~/.gitconfig-work
-[core]
-	hooksPath = $HOME/.config/git/hooks
-	symlinks = false
+	defaultBranch = main
+[gpg]
+	format = ssh
 [gpg "ssh"]
-	allowedSignersFile = $HOME/.ssh/allowed_signers
-[trace2]
-	eventTarget = af_unix:stream:$HOME/.git-ai/internal/daemon/trace2.sock
-	eventNesting = 10
+	allowedSignersFile = ~/.dotfiles/git/allowed_signers
+[commit]
+	gpgsign = true
+[tag]
+	gpgsign = true
+	sort = version:refname
+[pull]
+	rebase = true
+[rebase]
+	autoStash = true
+	autoSquash = true
+[push]
+	autoSetupRemote = true
+	followTags = true
+[fetch]
+	prune = true
+[rerere]
+	enabled = true
+[diff]
+	algorithm = histogram
+	colorMoved = default
+[merge]
+	conflictStyle = zdiff3
+[branch]
+	sort = -committerdate
+# Clone/fetch GitHub over HTTPS (works on a fresh Mac with no SSH key, and gh
+# provides the credentials for private repos); push over SSH.
+[url "git@github.com:"]
+	pushInsteadOf = https://github.com/
+	insteadOf = git://github.com/
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+[alias]
+	st = status -sb
+	lg = log --graph --pretty=format:'%C(yellow)%h%C(reset) %s %C(dim)%an, %ar%C(reset)%C(auto)%d'
+	last = log -1 --stat
+	undo = reset --soft HEAD~1
+	amend = commit --amend --no-edit
+	wip = !git add -A && git commit -m 'wip' --no-verify
+# Machine profile (profiles/<name>/gitconfig, linked by `dot link`), then
+# private per-machine overrides. Later includes win.
+[include]
+	path = ~/.config/dotfiles/profile.gitconfig
+	path = ~/.gitconfig.local

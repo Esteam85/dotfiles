@@ -1,0 +1,9 @@
+# Global gitignore (~/.config/git/ignore). Managed by ~/.dotfiles.
+.DS_Store
+._*
+.idea/
+.vscode/*.log
+*.swp
+.env.local
+.claude/settings.local.json
+CLAUDE.local.md

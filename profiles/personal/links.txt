@@ -1,0 +1,2 @@
+# Extra symlinks for the personal Mac (same format as symlinks/links.txt).
+claude/settings.json              -> $HOME/.claude/settings.json

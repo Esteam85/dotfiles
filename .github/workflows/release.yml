@@ -21,7 +21,22 @@ jobs:
           ' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "See CHANGELOG.md" > notes.md
           cat notes.md
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tui/go.mod
+          cache-dependency-path: tui/go.sum
+      - name: Build dot-tui for macOS
+        # The version must equal VERSION: bootstrap and `dot install tui` download
+        # dot-tui-darwin-<arch> from this release and compare `dot-tui --version`.
+        run: |
+          for arch in arm64 amd64; do
+            (cd tui && CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=$(cat ../VERSION)" -o "../dot-tui-darwin-$arch" .)
+          done
+          ls -l dot-tui-darwin-*
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag \
+            dot-tui-darwin-arm64 dot-tui-darwin-amd64

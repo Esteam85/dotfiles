@@ -79,12 +79,15 @@ cask "elgato-stream-deck"
 cask "rar"
 
 # --- Profile packages ---------------------------------------------------------
-# brew strips most env vars, so read the saved profile (same detection as .zshenv).
+# brew strips most env vars, so read the saved profile (same logic as .zshenv).
 profile_file = File.expand_path("~/.config/dotfiles/profile")
 profile =
   if File.size?(profile_file) then File.read(profile_file).strip
-  elsif File.exist?(File.expand_path("~/.ssh/work.pub")) || Dir.exist?(File.expand_path("~/.toolx")) then "work"
   else "personal"
   end
 profile_brewfile = File.expand_path("~/.dotfiles/profiles/#{profile}/Brewfile")
 instance_eval(File.read(profile_brewfile), profile_brewfile) if File.exist?(profile_brewfile)
+
+# Private, per-machine packages (e.g. company tools). Never committed.
+local_brewfile = File.expand_path("~/.Brewfile.local")
+instance_eval(File.read(local_brewfile), local_brewfile) if File.exist?(local_brewfile)

@@ -19,7 +19,7 @@ active one with `dot profile`.
 | Config file to sync (e.g. `~/.config/foo/config`) | Copy it into the repo (e.g. `config/foo/config`), add `config/foo/config -> $HOME/.config/foo/config` to `symlinks/links.txt`, run `dot link`. |
 | macOS setting | `mac/macos.sh`: `defaults write` with the full value (idempotent). |
 | VS Code extension | `ides/vscode/extensions.txt`. |
-| Secret / work-only | `~/.zshrc.local`, never the repo. |
+| Company-specific, secret or one-Mac-only | `~/.zshrc.local`, `~/.gitconfig.local` or `~/.Brewfile.local`; never the repo (it is public). |
 
 Then:
 1. Apply it on this machine (`brew install …`, `dot link`, `dot install macos`, or `exec zsh`).

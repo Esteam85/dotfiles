@@ -15,7 +15,8 @@ and AI built in.
 - `install.sh` now delegates to the new `dot` CLI. Old machines: `git pull && ./install.sh link`.
 - The Go installer (`main.go`, `cmd/`) is replaced by `dot` (bash), which runs on a
   fresh Mac before Go exists.
-- Work-Mac config moved from the shared `.zshrc`/`.gitconfig` into `profiles/work/`.
+- Company-specific config is no longer in the repo: it lives in each Mac's
+  `~/.zshrc.local`, `~/.gitconfig.local` and `~/.Brewfile.local`.
 - `ides/gh/config.yml` was a symlink pointing to itself; removed.
 - Node is managed by fnm, except on Macs that already have nvm versions. `ls` is a plain `eza` listing; the
   size-sorted, files-only view is now `lS` / `lf`.
@@ -33,8 +34,8 @@ and AI built in.
 - **AI**: Ctrl+G natural language → command, `ask`, `explain`, `why`, `aic`;
   `CLAUDE.md`/`AGENTS.md`; skills `add-tool`, `sync-machine`, `release`;
   Claude Code global settings and instructions versioned under `claude/`.
-- **Profiles** (`profiles/personal`, `profiles/work`): per-Mac zsh, git identity, Brewfile
-  and symlinks; auto-detected, switchable with `dot profile`.
+- **Profiles** (`profiles/personal`, `profiles/work`): generic per-Mac zsh, git, Brewfile
+  and symlinks, chosen with `dot profile`; private `~/.Brewfile.local` support.
 - Symlink manifest (`symlinks/links.txt`) with automatic backups.
 - `apps` step (duti default apps), AeroSpace config link, menu bar spacing defaults.
 - Git: SSH-signed commits and tags, `allowed_signers`, global ignore, rebase on pull,

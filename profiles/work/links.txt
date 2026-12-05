@@ -1,0 +1,2 @@
+# Extra symlinks for the work Mac (same format as symlinks/links.txt).
+# ~/.claude/settings.json is intentionally not managed here: the work Mac keeps its own.

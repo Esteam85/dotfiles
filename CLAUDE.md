@@ -18,7 +18,7 @@ and released with semver tags. Read this before changing anything.
 | `mac/brew/Brewfile` | Curated package list, grouped by category |
 | `mac/macos.sh` | `defaults write` settings |
 | `mac/docker/colima.sh` | Colima VM (never deletes it) |
-| `profiles/<name>/` | Per-machine layer: `zshrc.zsh`, `gitconfig`, `Brewfile`, `links.txt` (`personal`, `work` = work Mac) |
+| `profiles/<name>/` | Per-machine layer: `zshrc.zsh`, `gitconfig`, `Brewfile`, `links.txt` (`personal`, `work`) |
 | `mac/duti/`, `mac/aerospace/` | Default apps per extension; AeroSpace window manager config |
 | `claude/` | Global Claude Code config, linked into `~/.claude/` |
 | `.claude/skills/` | Skills for maintaining this repo |
@@ -30,16 +30,17 @@ and released with semver tags. Read this before changing anything.
 - **Never delete user data**: `link_one` backs up to `<dest>.backup.<timestamp>`.
   No `rm -rf` of anything outside the repo.
 - Wrap side effects in `run …` so `dot --dry-run` works.
-- **Shared vs per-machine**: anything that only makes sense on one Mac (work tools,
-  work identity, internal registries, machine paths) goes in `profiles/<name>/`, never in
-  the shared files. The profile comes from `~/.config/dotfiles/profile` (`dot profile`),
-  else auto-detection (`~/.ssh/work.pub` or `~/.toolx` → `work`). Every profile must have
-  the same four files (the smoke test checks it).
+- **No company-specific content, ever** (this repo is public): no employer names,
+  work emails or keys, internal registries/URLs, company CLIs, private org names or
+  work usernames in paths. Those go in the work Mac's `~/.zshrc.local`,
+  `~/.gitconfig.local` or `~/.Brewfile.local`.
+- **Shared vs per-machine**: generic per-machine differences go in `profiles/<name>/`
+  (`personal`, `work`), chosen with `dot profile` and saved in `~/.config/dotfiles/profile`
+  (default `personal`). Every profile has the same four files (the smoke test checks it).
 - New dotfile to manage → add a line to `symlinks/links.txt` (or the profile's `links.txt`).
 - New package → add it to the right section of `mac/brew/Brewfile` with `brew`/`cask`.
   Never regenerate it with `brew bundle dump` (it pulls in every dependency).
-- Secrets, work-specific or per-machine config → `~/.zshrc.local` / `~/.gitconfig.local`,
-  never in this public repo.
+- Secrets and per-machine config → `~/.zshrc.local` / `~/.gitconfig.local` / `~/.Brewfile.local`.
 - Shell scripts are bash (`set -euo pipefail`) and must pass `shellcheck`.
   zsh-only files use the `.zsh` extension or live under `shell/zsh/`.
 - Text the user sees in the terminal may be in Spanish; code and comments in English.
@@ -49,6 +50,7 @@ and released with semver tags. Read this before changing anything.
 shellcheck -x bin/dot lib/*.sh install.sh bootstrap.sh mac/*.sh mac/docker/*.sh tests/*.sh
 for f in shell/zsh/.z* shell/*.zsh shell/*.sh profiles/*/zshrc.zsh; do zsh -n "$f"; done
 bash tests/smoke.sh          # runs `dot link` against a fake $HOME
+bash tests/no-private.sh     # no /Users/<name> paths or non-personal emails
 dot doctor                   # on the real machine
 ```
 

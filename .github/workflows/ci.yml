@@ -17,6 +17,8 @@ jobs:
         run: for f in shell/zsh/.zshenv shell/zsh/.zprofile shell/zsh/.zshrc shell/*.zsh shell/*.sh profiles/*/zshrc.zsh; do zsh -n "$f"; done
       - name: VERSION is semver
         run: grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION
+      - name: No private paths or company emails
+        run: bash tests/no-private.sh
       - name: Smoke test
         run: bash tests/smoke.sh
 

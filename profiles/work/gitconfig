@@ -1,0 +1,2 @@
+# Work Mac (generic). The work identity, signing key and company URLs go in
+# ~/.gitconfig.local on the work Mac, never in this public repo.

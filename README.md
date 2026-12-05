@@ -42,24 +42,31 @@ te avisa al abrirse (se revisa en segundo plano una vez al día).
 
 ## 💻 Perfiles: una config, varias Macs
 
-Lo común vive en el repo y lo propio de cada Mac en `profiles/<perfil>/`:
-
 | Perfil | Mac | Qué agrega |
 |---|---|---|
-| `personal` | la personal | identidad personal, AWS/k8s/Heroku, settings de Claude Code |
-| `work` | la del trabajo | identidad y llave de work, toolx, GOPRIVATE, PyPI interno, git-ai, env-wrapper, pyenv/nvm |
+| `personal` | la personal (por defecto) | AWS/k8s/Heroku, settings de Claude Code |
+| `work` | la del trabajo | herramientas genéricas (pyenv, nvm); no linkea los settings de Claude Code |
 
-Cada perfil tiene `zshrc.zsh`, `gitconfig`, `Brewfile` y `links.txt`. El perfil
-se detecta solo (`~/.ssh/work.pub` o `~/.toolx` → `work`) y queda guardado en
-`~/.config/dotfiles/profile`. Para verlo o cambiarlo: `dot profile [nombre]`.
+Cada perfil tiene `zshrc.zsh`, `gitconfig`, `Brewfile` y `links.txt`. Se elige
+una vez con `dot profile work` y queda guardado en `~/.config/dotfiles/profile`.
 
-### Migrar la Mac del trabajo a v1
+**Nada de empresas en el repo**: es público. Lo de cada empresa (identidad,
+llaves, registries internos, CLIs y repos privados) vive solo en esa Mac:
+
+| Archivo local | Para qué |
+|---|---|
+| `~/.zshrc.local` | variables, PATH, funciones y aliases del trabajo |
+| `~/.gitconfig.local` | email y llave del trabajo, URLs, hooks |
+| `~/.Brewfile.local` | paquetes que solo usa esa Mac |
+
+### Configurar la Mac del trabajo
 
 ```sh
 cd ~/.dotfiles && git pull
-./install.sh link            # perfil work + symlinks nuevos (respalda lo que reemplaza)
-exec zsh && dot doctor
-dot install bundle apps      # paquetes del perfil + apps por defecto
+bin/dot profile work
+# copia tus archivos privados a ~/.zshrc.local, ~/.gitconfig.local, ~/.Brewfile.local
+./install.sh link && exec zsh && dot doctor
+dot install bundle apps
 ```
 
 ## 🧰 `dot`
@@ -70,7 +77,7 @@ dot install bundle apps      # paquetes del perfil + apps por defecto
 | `dot update` | Trae la última versión y la aplica |
 | `dot doctor [--ai]` | Revisa que todo esté bien; `--ai` le pide a Claude el diagnóstico y los comandos para arreglarlo |
 | `dot link` | Solo symlinks (`symlinks/links.txt` + `profiles/<perfil>/links.txt`) |
-| `dot profile [nombre]` | Ver o cambiar el perfil de esta Mac |
+| `dot profile [personal\|work]` | Ver o cambiar el perfil de esta Mac |
 | `dot check` | ¿Hay una release nueva? |
 | `dot release [auto\|patch\|minor\|major] [--push]` | Nueva versión semver: VERSION + CHANGELOG + tag firmado |
 | `dot ai ["prompt"]` | Abre Claude Code dentro del repo, que ya conoce sus reglas |
@@ -115,9 +122,7 @@ enlazan a `~/.claude/`, así cada Mac tiene la misma configuración e instruccio
 
 Nunca van al repo (es público):
 
-- `~/.zshrc.local`: tokens y cosas puntuales de una sola Mac.
-- `~/.gitconfig.local`: overrides de git de una sola Mac.
-- `~/.gitconfig-work`: identidad para los repos en `~/Development/work/` (ver `profiles/work/gitconfig-work.example`).
+- `~/.zshrc.local`, `~/.gitconfig.local`, `~/.Brewfile.local`: todo lo de empresas, tokens y cosas de una sola Mac.
 
 ## 📁 Estructura
 
@@ -127,7 +132,7 @@ lib/                 pasos de instalación y symlinks
 bootstrap.sh         instalador para Mac nueva
 shell/               zsh (.zshenv, .zprofile, .zshrc), aliases, funciones, IA
 git/                 .gitconfig, ignore global, allowed_signers
-profiles/            capa por Mac: personal, work
+profiles/            capa por Mac: personal, work (genéricos)
 mac/                 Brewfile, defaults de macOS, duti, AeroSpace, Colima, plugins de OMZ
 ides/vscode/         settings + extensiones
 claude/              config global de Claude Code

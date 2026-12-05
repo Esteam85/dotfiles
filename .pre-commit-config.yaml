@@ -13,6 +13,11 @@ repos:
         entry: zsh -n
         language: system
         files: ^shell/.*\.(zsh|sh)$|^shell/zsh/\.z|^profiles/.*\.zsh$
+      - id: no-private
+        name: no private paths or company emails
+        entry: bash tests/no-private.sh
+        language: system
+        pass_filenames: false
       - id: conventional-commit
         name: conventional commit message (convco)
         entry: sh -c 'convco check < "$1"' --

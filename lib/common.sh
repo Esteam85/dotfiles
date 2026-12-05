@@ -42,14 +42,14 @@ brew_shellenv() {
 
 dotfiles_version() { tr -d '[:space:]' <"$DOTFILES_PATH/VERSION"; }
 
-# Machine profile (personal, work, …): selects profiles/<name>/ for extra zsh,
+# Machine profile (personal, work): selects profiles/<name>/ for extra zsh,
 # git, Homebrew and symlink config. Order: $DOTFILES_PROFILE, the saved choice
-# in ~/.config/dotfiles/profile, then auto-detection. Keep in sync with .zshenv.
+# in ~/.config/dotfiles/profile (`dot profile work`), else personal.
+# Keep in sync with .zshenv.
 PROFILE_FILE="$HOME/.config/dotfiles/profile"
 dotfiles_profile() {
   if [[ -n "${DOTFILES_PROFILE:-}" ]]; then echo "$DOTFILES_PROFILE"
   elif [[ -s "$PROFILE_FILE" ]]; then tr -d '[:space:]' <"$PROFILE_FILE"
-  elif [[ -e "$HOME/.ssh/work.pub" || -d "$HOME/.toolx" ]]; then echo work
   else echo personal
   fi
 }

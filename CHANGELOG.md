@@ -8,6 +8,18 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.3.0](https://github.com/Esteam85/dotfiles/compare/v1.2.1...HEAD) (2026-12-05)
+
+### Features
+
+* **tui:** one-key doctor fixes and a Sincronizar screen
+([6a7e714](https://github.com/Esteam85/dotfiles/commit/6a7e71404878ca6fdcfaf4d38818b4da7e395a9f))
+* **drift:** find packages installed by hand and declare them
+([577f53a](https://github.com/Esteam85/dotfiles/commit/577f53a9cf3bfd07a835886ba03358e8dd682149))
+* **doctor:** suggest a fix for every failed check
+([c60d330](https://github.com/Esteam85/dotfiles/commit/c60d330220396c9d5f0bd31513496200a5befbf3))
+
 ## [v1.2.1](https://github.com/Esteam85/dotfiles/compare/v1.2.0...HEAD) (2026-12-05)
 
 ### Fixes

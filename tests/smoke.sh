@@ -148,4 +148,41 @@ for p in personal work; do
   rm -f "$HOME/.gitconfig.local"
 done
 
+echo "== drift: detect and declare extras (fake brew and code, on the migrated copy)"
+cat >"$STUBS/brew" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  "leaves --installed-on-request") printf '%s\n' yq handmade-tool ;;
+  "list --formula -1") printf '%s\n' yq handmade-tool ;;
+  "list --cask -1") printf '%s\n' handmade-app ;;
+esac
+EOF
+cat >"$STUBS/code" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1" == --list-extensions ]] && printf '%s\n' Some.Extension
+EOF
+chmod +x "$STUBS/brew" "$STUBS/code"
+D="$WORK/old"
+drift() { PATH="$STUBS:$PATH" DOTFILES_PATH="$D" "$D/bin/dot" drift "$@"; }
+echo personal >"$HOME/.config/dotfiles/profile"
+out="$(drift --porcelain)"
+grep -qx 'extra brew handmade-tool' <<<"$out" || fail "drift: extra brew"
+grep -qx 'extra cask handmade-app' <<<"$out" || fail "drift: extra cask"
+grep -qx 'extra vscode some.extension' <<<"$out" || fail "drift: extra vscode"
+grep -q '^extra brew yq$' <<<"$out" && fail "drift: declared formula reported as extra"
+grep -q '^missing brew ' <<<"$out" || fail "drift: missing brews not reported"
+drift add --dry-run brew:handmade-tool >/dev/null
+git -C "$D" diff --quiet || fail "drift add --dry-run changed files"
+drift add brew:handmade-tool vscode:Some.Extension >/dev/null
+drift add --to local cask:handmade-app >/dev/null
+grep -qx 'cask "handmade-app"' "$HOME/.Brewfile.local" || fail "drift: local Brewfile"
+grep -qx 'Some.Extension' "$D/ides/vscode/extensions.txt" || fail "drift: vscode"
+awk '/^brew "handmade-tool"/ { a = NR } /^# --- Profile packages/ { p = NR } END { exit !(a && a < p) }' "$D/mac/brew/Brewfile" \
+  || fail "drift: shared entry must go above the profile includes"
+out="$(drift --porcelain)"
+grep -q '^extra ' <<<"$out" && fail "drift: extras left after add: $out"
+before="$(git -C "$D" diff)"
+drift add brew:handmade-tool >/dev/null
+[[ "$(git -C "$D" diff)" == "$before" ]] || fail "drift add is not idempotent"
+
 echo "OK"

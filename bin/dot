@@ -26,6 +26,9 @@ ${C_BOLD}Usage${C_RESET}
                              Version, profile, repo sync state (key=value with --porcelain)
   dot link                   Only (re)create the symlinks
   dot secrets [pull|push]    SSH keys and ~/.*.local from Bitwarden/1Password (per profile)
+  dot drift [--porcelain]    What is installed here but not in the repo, and vice versa
+  dot drift add [--to shared|profile|local] brew:X cask:Y vscode:Z
+                             Declare installed extras in the Brewfile / extensions.txt
   dot uninstall              Remove the symlinks and restore the backups (repo and apps stay)
   dot tui                    Open the TUI explicitly
   dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
@@ -326,6 +329,17 @@ cmd_secrets() {
   esac
 }
 
+cmd_drift() {
+  # shellcheck source=lib/drift.sh
+  source "$DOTFILES_PATH/lib/drift.sh"
+  case "${1:-}" in
+    "") drift_report ;;
+    --porcelain) drift_list ;;
+    add) shift; drift_add "$@" ;;
+    *) die "Usage: dot drift [--porcelain] | dot drift add [--to shared|profile|local] kind:name..." ;;
+  esac
+}
+
 cmd_uninstall() {
   # shellcheck source=lib/links.sh
   source "$DOTFILES_PATH/lib/links.sh"
@@ -502,7 +516,7 @@ main() {
     if [[ -t 0 && -t 1 ]] && tui_path >/dev/null; then cmd=tui; else cmd=help; fi
   fi
   case "$cmd" in
-    install | update | migrate | doctor | status | link | secrets | uninstall | profile | check | version | release | ai | edit | tui)
+    install | update | migrate | doctor | status | link | secrets | drift | uninstall | profile | check | version | release | ai | edit | tui)
       "cmd_$cmd" "$@" ;;
     -v | --version) cmd_version ;;
     help | -h | --help) usage ;;

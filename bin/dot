@@ -219,6 +219,7 @@ $report"
   key="$(cd "$HOME" && git config user.signingkey || true)"
   key="${key/#\~/$HOME}"
   check "Signing key ${key/#$HOME/~} exists" test -f "$key"
+  # shellcheck disable=SC2016  # $1 is expanded by the inner sh
   check "Commit signing works" sh -c 'echo test | ssh-keygen -Y sign -f "$1" -n git >/dev/null' _ "$key"
   soft "GitHub CLI logged in (gh auth login)" gh auth status
 

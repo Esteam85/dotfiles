@@ -57,4 +57,43 @@ done
 echo "== unknown step is rejected"
 if dot install nope >/dev/null 2>&1; then fail "unknown step accepted"; fi
 
+echo "== status --porcelain"
+grep -q '^profile=work$' <<<"$(dot status --porcelain)" || fail "status profile"
+grep -q '^steps=.*tui' <<<"$(dot status --porcelain)" || fail "status steps"
+
+echo "== uninstall removes links and restores the backup"
+dot --dry-run uninstall >/dev/null
+[[ -L "$HOME/.zshrc" ]] || fail "dry-run uninstall removed a link"
+dot uninstall >/dev/null
+[[ ! -L "$HOME/.zshrc" && "$(cat "$HOME/.zshrc")" == old ]] || fail ".zshrc backup not restored"
+leftover="$(find "$HOME" -type l -exec sh -c 'case "$(readlink "$1")" in "$2"/*) echo "$1";; esac' _ {} "$REPO" \;)"
+[[ -z "$leftover" ]] || fail "links left after uninstall: $leftover"
+
+echo "== migrate moves a diverged clone to origin/main, backing it up"
+G=(git -c user.name=t -c user.email=noreply@github.com -c commit.gpgsign=false -c init.defaultBranch=main)
+WORK="$(mktemp -d)"
+trap 'rm -rf "$FAKE_HOME" "$WORK"' EXIT
+copy_tree() { (cd "$REPO" && git ls-files -co --exclude-standard -z | xargs -0 tar cf - 2>/dev/null) | tar xf - -C "$1"; }
+mkdir "$WORK/seed" "$WORK/old"
+copy_tree "$WORK/seed"
+"${G[@]}" -C "$WORK/seed" init -q && "${G[@]}" -C "$WORK/seed" add -A && "${G[@]}" -C "$WORK/seed" commit -qm new
+"${G[@]}" clone -q --bare "$WORK/seed" "$WORK/origin.git"
+copy_tree "$WORK/old"
+"${G[@]}" -C "$WORK/old" init -q && "${G[@]}" -C "$WORK/old" add -A && "${G[@]}" -C "$WORK/old" commit -qm "old history"
+"${G[@]}" -C "$WORK/old" remote add origin "$WORK/origin.git"
+echo "local edit" >>"$WORK/old/README.md"
+echo "scratch" >"$WORK/old/notes.txt"
+ln -s "$WORK/old/gone/oldrc" "$HOME/.oldrc"
+DOTFILES_PATH="$WORK/old" "$WORK/old/bin/dot" migrate --profile work --skip submodules,tui >/dev/null
+[[ "$(git -C "$WORK/old" rev-parse HEAD)" == "$(git -C "$WORK/old" rev-parse origin/main)" ]] || fail "not on origin/main"
+[[ "$(git -C "$WORK/old" branch --show-current)" == main ]] || fail "not on main"
+b="$(compgen -G "$HOME/.local/state/dotfiles/migrate-*")" || fail "no migrate backup"
+git bundle verify -q "$b/local.bundle" 2>/dev/null || [[ -s "$b/local.bundle" ]] || fail "bad bundle"
+grep -q "local edit" "$b/uncommitted.patch" || fail "uncommitted changes not saved"
+grep -q notes.txt <<<"$(tar tzf "$b/untracked.tgz")" || fail "untracked files not saved"
+[[ ! -L "$HOME/.oldrc" ]] || fail "dangling link not cleaned"
+[[ "$(readlink "$HOME/.zshrc")" == "$WORK/old/shell/zsh/.zshrc" ]] || fail "not relinked after migrate"
+[[ "$(cat "$HOME/.config/dotfiles/profile")" == work ]] || fail "profile not saved"
+grep -q '^sync=in-sync$' <<<"$(DOTFILES_PATH="$WORK/old" "$WORK/old/bin/dot" status --porcelain)" || fail "status after migrate"
+
 echo "OK"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2329  # cmd_* functions are called indirectly by main ("cmd_$cmd")
 # dot: install, update, diagnose and release these dotfiles.
 # Run `dot help` for usage.
 set -euo pipefail
@@ -16,10 +17,16 @@ usage() {
 ${C_BOLD}dot${C_RESET} v$(dotfiles_version): dotfiles manager
 
 ${C_BOLD}Usage${C_RESET}
+  dot                        Open the interactive TUI (when installed; else this help)
   dot install [step...]      Fresh Mac setup (all steps, or only the ones given)
   dot update                 Pull the latest version and re-apply (safe to run anytime)
+  dot migrate [--profile p]  Bring a Mac with an old/diverged clone up to date (backs up first)
   dot doctor [--ai]          Check the setup; --ai asks Claude to explain and fix problems
+  dot status [--porcelain] [--fetch]
+                             Version, profile, repo sync state (key=value with --porcelain)
   dot link                   Only (re)create the symlinks
+  dot uninstall              Remove the symlinks and restore the backups (repo and apps stay)
+  dot tui                    Open the TUI explicitly
   dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
   dot check [--quiet]        Is a newer release published on GitHub?
   dot version                Show the installed version
@@ -30,7 +37,7 @@ ${C_BOLD}Usage${C_RESET}
 
 ${C_BOLD}Options${C_RESET}
   -n, --dry-run              Print what would change without changing anything
-  --skip a,b                 Skip steps during install (e.g. --skip macos,colima)
+  --skip a,b                 Skip steps during install/migrate (e.g. --skip macos,colima)
 
 ${C_BOLD}Steps${C_RESET}
   ${ALL_STEPS[*]}
@@ -83,7 +90,7 @@ cmd_update() {
   fi
 
   save_profile "$(dotfiles_profile)"
-  DOT_MODE=update run_steps submodules omz bundle link vscode
+  DOT_MODE=update run_steps submodules omz bundle tui link vscode
   new="$(dotfiles_version)"
   rm -f "$CACHE_DIR/update-available"
 
@@ -194,6 +201,13 @@ $report"
   check "Repo at $DOTFILES_PATH" test -d "$DOTFILES_PATH/.git"
   soft "No uncommitted changes" test -z "$(git -C "$DOTFILES_PATH" status --porcelain)"
   soft "Submodules checked out" test -z "$(git -C "$DOTFILES_PATH" submodule status | grep '^[-+]')"
+  git -C "$DOTFILES_PATH" fetch --quiet origin main 2>/dev/null || true
+  case "$(repo_sync_state)" in
+    in-sync | ahead) ok "Clone shares history with origin/main" ;;
+    behind) warn "Clone is behind origin/main: dot update" ;;
+    diverged) err "Clone has diverged from origin/main (old history?): dot migrate"; fails=$((fails + 1)) ;;
+    *) warn "Could not compare with origin/main" ;;
+  esac
   local latest
   latest="$(latest_remote_version || true)"
   if [[ -n "$latest" ]] && version_gt "$latest" "$(dotfiles_version)"; then
@@ -233,6 +247,146 @@ $report"
     return 1
   fi
   ok "All good"
+}
+
+# Where this clone stands against origin/main (as last fetched):
+# in-sync | behind | ahead | diverged | unknown.
+repo_sync_state() {
+  local head up
+  up="$(git -C "$DOTFILES_PATH" rev-parse -q --verify origin/main 2>/dev/null)" || { echo unknown; return; }
+  head="$(git -C "$DOTFILES_PATH" rev-parse HEAD)"
+  if [[ "$head" == "$up" ]]; then echo in-sync
+  elif git -C "$DOTFILES_PATH" merge-base --is-ancestor "$head" "$up"; then echo behind
+  elif git -C "$DOTFILES_PATH" merge-base --is-ancestor "$up" "$head"; then echo ahead
+  else echo diverged
+  fi
+}
+
+cmd_status() {
+  local porcelain=0 fetch=0
+  while (($#)); do
+    case "$1" in
+      --porcelain) porcelain=1 ;;
+      --fetch) fetch=1 ;;
+      *) die "Unknown status argument: $1" ;;
+    esac
+    shift
+  done
+  local g=(git -C "$DOTFILES_PATH") latest="" saved=0
+  ((fetch)) && { "${g[@]}" fetch --quiet origin main 2>/dev/null || true; latest="$(latest_remote_version || true)"; }
+  [[ -z "$latest" && -s "$CACHE_DIR/update-available" ]] && latest="$(cat "$CACHE_DIR/update-available")"
+  [[ -s "$PROFILE_FILE" ]] && saved=1
+  local -a kv=(
+    "version=$(dotfiles_version)"
+    "latest=${latest:-$(dotfiles_version)}"
+    "profile=$(dotfiles_profile)"
+    "profile_saved=$saved"
+    "profiles=$(profiles_list)"
+    "branch=$("${g[@]}" branch --show-current 2>/dev/null || true)"
+    "dirty=$("${g[@]}" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+    "sync=$(repo_sync_state)"
+    "path=$DOTFILES_PATH"
+    "steps=${ALL_STEPS[*]}"
+    "macos=$(sw_vers -productVersion 2>/dev/null || uname -s)"
+    "arch=$(uname -m)"
+    "brew=$(has brew && echo 1 || echo 0)"
+  )
+  if ((porcelain)); then printf '%s\n' "${kv[@]}"; return; fi
+  local line
+  for line in "${kv[@]}"; do printf '%s%-14s%s %s\n' "$C_BOLD" "${line%%=*}" "$C_RESET" "${line#*=}"; done
+}
+
+cmd_uninstall() {
+  # shellcheck source=lib/links.sh
+  source "$DOTFILES_PATH/lib/links.sh"
+  step "Removing dotfiles symlinks (restoring backups)"
+  unlink_all
+  if [[ -e "$TUI_BIN" ]]; then run rm -f "$TUI_BIN"; info "removed ${TUI_BIN/#$HOME/~}"; fi
+  echo
+  ok "Symlinks removed."
+  info "Kept: the repo ($DOTFILES_PATH), Homebrew packages, macOS defaults and ~/*.local files."
+  info "Reinstall anytime with: $DOTFILES_PATH/bin/dot install"
+}
+
+cmd_migrate() {
+  local profile="" skip=""
+  while (($#)); do
+    case "$1" in
+      --profile) profile="${2:-}"; shift ;;
+      --profile=*) profile="${1#*=}" ;;
+      --skip) skip="${2:-}"; shift ;;
+      --skip=*) skip="${1#*=}" ;;
+      *) die "Unknown migrate argument: $1" ;;
+    esac
+    shift
+  done
+  cd "$DOTFILES_PATH"
+  [[ -d .git ]] || die "$DOTFILES_PATH is not a git clone; use bootstrap.sh instead."
+
+  step "Fetching origin"
+  # Read-only for the work tree; --force because rewritten history rewrites tags too.
+  git fetch --quiet --force --tags origin || die "Could not fetch origin"
+  local state dirty
+  state="$(repo_sync_state)"
+  dirty="$(git status --porcelain)"
+  info "clone is $state with origin/main (branch: $(git branch --show-current || echo detached))"
+
+  if [[ "$state" != in-sync && "$state" != behind ]] || [[ -n "$dirty" ]]; then
+    local dir
+    dir="$HOME/.local/state/dotfiles/migrate-$(date +%Y%m%d%H%M%S)"
+    step "Backing up local work to ${dir/#$HOME/~}"
+    run mkdir -p "$dir"
+    run git bundle create "$dir/local.bundle" --all
+    info "commits:   git clone ${dir/#$HOME/~}/local.bundle (all local branches and tags)"
+    if [[ -n "$dirty" ]]; then
+      if [[ "$DRY_RUN" == 1 ]]; then
+        info "[dry-run] would save uncommitted changes and untracked files"
+      else
+        git diff HEAD --binary >"$dir/uncommitted.patch"
+        git ls-files --others --exclude-standard -z | tar --null -T - -czf "$dir/untracked.tgz" 2>/dev/null || true
+      fi
+      info "changes:   ${dir/#$HOME/~}/uncommitted.patch, untracked.tgz"
+    fi
+  fi
+
+  step "Moving to origin/main"
+  if [[ "$state" == in-sync && -z "$dirty" && "$(git branch --show-current)" == main ]]; then
+    ok "Already on origin/main"
+  else
+    run git checkout --quiet --force -B main origin/main
+    run git branch --quiet --set-upstream-to=origin/main main
+    ok "main is now origin/main ($(git rev-parse --short origin/main))"
+  fi
+
+  save_profile "${profile:-$(dotfiles_profile)}"
+  [[ -n "$profile" ]] && export DOTFILES_PROFILE="$profile"
+
+  step "Cleaning symlinks left by the old layout"
+  # shellcheck source=lib/links.sh
+  source "$DOTFILES_PATH/lib/links.sh"
+  clean_dangling_links
+
+  local steps=() s
+  for s in submodules tui link; do [[ ",$skip," == *",$s,"* ]] || steps+=("$s"); done
+  ((${#steps[@]})) && DOT_MODE=update run_steps "${steps[@]}"
+
+  echo
+  ok "Migrated to v$(dotfiles_version) (profile: $(dotfiles_profile))."
+  if [[ "$(dotfiles_profile)" == work && ! -e "$HOME/.zshrc.local" ]]; then
+    warn "Work profile without ~/.zshrc.local: copy your company settings there."
+  fi
+  info "Next: dot install bundle (packages), then dot doctor. Open a new terminal (exec zsh)."
+}
+
+tui_path() {
+  if [[ -x "$TUI_BIN" ]]; then echo "$TUI_BIN"; elif has dot-tui; then command -v dot-tui; else return 1; fi
+}
+
+cmd_tui() {
+  local bin
+  bin="$(tui_path)" || die "dot-tui is not installed. Run: dot install tui"
+  export DOTFILES_PATH DRY_RUN
+  exec "$bin" "$@"
 }
 
 cmd_release() {
@@ -312,14 +466,21 @@ main() {
     shift
   done
   set -- "${args[@]+"${args[@]}"}"
-  local cmd="${1:-help}"
+  local cmd="${1:-}"
   (($#)) && shift
+  if [[ -z "$cmd" ]]; then
+    if [[ -t 0 && -t 1 ]] && tui_path >/dev/null; then cmd=tui; else cmd=help; fi
+  fi
   case "$cmd" in
-    install | update | doctor | link | profile | check | version | release | ai | edit) "cmd_$cmd" "$@" ;;
+    install | update | migrate | doctor | status | link | uninstall | profile | check | version | release | ai | edit | tui)
+      "cmd_$cmd" "$@" ;;
     -v | --version) cmd_version ;;
     help | -h | --help) usage ;;
     *) err "Unknown command: $cmd"; usage; exit 1 ;;
   esac
+  # Exit here, never return: `dot migrate` rewrites this file while it runs and
+  # bash reads scripts lazily, so it must not read anything after main again.
+  exit 0
 }
 
 main "$@"

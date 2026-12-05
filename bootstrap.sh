@@ -6,7 +6,9 @@
 # Optional env vars:
 #   DOTFILES_REF=v1.2.0      install a specific release instead of main
 #   DOTFILES_PATH=~/.dotfiles where to clone
-# Any arguments are passed to `dot install` (e.g. `| bash -s -- --skip macos`).
+# With no arguments it opens the dot TUI (install on a new Mac, migrate on a Mac
+# with an old clone). Arguments skip the TUI and go to `dot install`/`dot migrate`
+# (e.g. `| bash -s -- --skip macos`).
 set -euo pipefail
 
 REPO_URL="https://github.com/Esteam85/dotfiles.git"
@@ -27,9 +29,26 @@ fi
 
 # 2. Clone over HTTPS: works before any SSH key exists. Pushes still go over SSH
 #    thanks to url.pushInsteadOf in git/.gitconfig.
+flow=install
 if [[ -d "$DOTFILES_PATH/.git" ]]; then
-  say "Dotfiles already at $DOTFILES_PATH, updating…"
-  git -C "$DOTFILES_PATH" pull --ff-only --quiet || say "Could not fast-forward; continuing with the local copy."
+  say "Dotfiles already at $DOTFILES_PATH, checking it against GitHub…"
+  g=(git -C "$DOTFILES_PATH")
+  "${g[@]}" fetch --quiet --force --tags origin
+  if "${g[@]}" merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
+    "${g[@]}" checkout --quiet main 2>/dev/null || true
+    "${g[@]}" merge --ff-only --quiet origin/main || say "Could not fast-forward; continuing with the local copy."
+  else
+    # An old clone (e.g. from before a history rewrite): keep everything, then move to origin/main.
+    backup="$HOME/.local/state/dotfiles/migrate-$(date +%Y%m%d%H%M%S)"
+    say "Old or diverged clone: backing it up to $backup and moving to origin/main…"
+    mkdir -p "$backup"
+    "${g[@]}" bundle create "$backup/local.bundle" --all
+    "${g[@]}" diff HEAD --binary >"$backup/uncommitted.patch" || true
+    (cd "$DOTFILES_PATH" && git ls-files --others --exclude-standard -z | tar --null -T - -czf "$backup/untracked.tgz") || true
+    "${g[@]}" checkout --quiet --force -B main origin/main
+    flow=migrate
+  fi
+  "${g[@]}" submodule update --init --recursive --quiet || true
 else
   say "Cloning dotfiles into $DOTFILES_PATH…"
   git clone --recurse-submodules "$REPO_URL" "$DOTFILES_PATH"
@@ -42,11 +61,25 @@ if [[ -n "$DOTFILES_REF" ]]; then
   git -C "$DOTFILES_PATH" submodule update --init --recursive --quiet
 fi
 
-# 3. Hand over to the real installer. Reattach stdin to the terminal because
-#    this script itself arrives through a pipe.
-say "Running dot install…"
+dot="$DOTFILES_PATH/bin/dot"
+
+# 3. Interactive terminal and no arguments: get the TUI (prebuilt binary, or
+#    built with Go if present) and let it guide the rest. Reattach stdin to the
+#    terminal because this script itself arrives through a pipe.
+if (($# == 0)) && [[ -r /dev/tty ]]; then
+  say "Getting the dot TUI…"
+  "$dot" install tui </dev/tty >/dev/null 2>&1 || true
+  if [[ -x "$HOME/.local/bin/dot-tui" ]]; then
+    exec "$dot" tui "$flow" </dev/tty
+  fi
+  say "TUI not available; using the classic installer."
+fi
+
+# 4. Classic, non-interactive path (also used with arguments, e.g. --skip macos).
+say "Running dot $flow…"
+if [[ "$flow" == migrate ]]; then set -- migrate "$@"; else set -- install "$@"; fi
 if [[ -r /dev/tty ]]; then
-  exec "$DOTFILES_PATH/bin/dot" install "$@" </dev/tty
+  exec "$dot" "$@" </dev/tty
 else
-  exec "$DOTFILES_PATH/bin/dot" install "$@"
+  exec "$dot" "$@"
 fi

@@ -181,38 +181,44 @@ $report"
   fi
 
   local fails=0
-  check() { # check <description> <command...>
+  # check [--fix <command>] <description> <command...>
+  # On failure prints "<description> (fix: <command>)": the TUI offers that command.
+  check() {
+    local fix=""
+    [[ "$1" == --fix ]] && { fix=" (fix: $2)"; shift 2; }
     local desc="$1"; shift
-    if "$@" >/dev/null 2>&1; then ok "$desc"; else err "$desc"; fails=$((fails + 1)); fi
+    if "$@" >/dev/null 2>&1; then ok "$desc"; else err "$desc$fix"; fails=$((fails + 1)); fi
   }
   soft() { # like check, but only warns
+    local fix=""
+    [[ "$1" == --fix ]] && { fix=" (fix: $2)"; shift 2; }
     local desc="$1"; shift
-    if "$@" >/dev/null 2>&1; then ok "$desc"; else warn "$desc"; fi
+    if "$@" >/dev/null 2>&1; then ok "$desc"; else warn "$desc$fix"; fi
   }
 
   step "System"
   soft "macOS ($(sw_vers -productVersion 2>/dev/null || uname -s), $(uname -m))" is_macos
-  check "Xcode Command Line Tools" xcode-select -p
-  check "Homebrew on PATH" has brew
-  check "zsh is the login shell" test "$(basename "${SHELL:-}")" = zsh
+  check --fix "dot install xcode" "Xcode Command Line Tools" xcode-select -p
+  check --fix "dot install brew" "Homebrew on PATH" has brew
+  check --fix "chsh -s /bin/zsh" "zsh is the login shell" test "$(basename "${SHELL:-}")" = zsh
 
   step "Repo"
   cmd_version
   info "profile: $(dotfiles_profile)"
   check "Repo at $DOTFILES_PATH" test -d "$DOTFILES_PATH/.git"
   soft "No uncommitted changes" test -z "$(git -C "$DOTFILES_PATH" status --porcelain)"
-  soft "Submodules checked out" test -z "$(git -C "$DOTFILES_PATH" submodule status | grep '^[-+]')"
+  soft --fix "dot install submodules" "Submodules checked out" test -z "$(git -C "$DOTFILES_PATH" submodule status | grep '^[-+]')"
   git -C "$DOTFILES_PATH" fetch --quiet origin main 2>/dev/null || true
   case "$(repo_sync_state)" in
     in-sync | ahead) ok "Clone shares history with origin/main" ;;
-    behind) warn "Clone is behind origin/main: dot update" ;;
-    diverged) err "Clone has diverged from origin/main (old history?): dot migrate"; fails=$((fails + 1)) ;;
+    behind) warn "Clone is behind origin/main (fix: dot update)" ;;
+    diverged) err "Clone has diverged from origin/main, old history? (fix: dot migrate)"; fails=$((fails + 1)) ;;
     *) warn "Could not compare with origin/main" ;;
   esac
   local latest
   latest="$(latest_remote_version || true)"
   if [[ -n "$latest" ]] && version_gt "$latest" "$(dotfiles_version)"; then
-    warn "v$latest is available: dot update"
+    warn "v$latest is available (fix: dot update)"
   else
     ok "Latest published version"
   fi
@@ -223,24 +229,35 @@ $report"
   links_check || fails=$((fails + 1))
 
   step "Shell"
-  check "Oh My Zsh installed" test -d "${ZSH:-$HOME/.oh-my-zsh}"
+  check --fix "dot install omz" "Oh My Zsh installed" test -d "${ZSH:-$HOME/.oh-my-zsh}"
   check ".zshrc loads without errors" zsh -i -c exit
   if has brew; then
-    soft "Brewfile satisfied (dot install bundle)" brew bundle check --no-upgrade --file="$DOTFILES_PATH/mac/brew/Brewfile"
+    soft --fix "dot install bundle" "Brewfile satisfied" brew bundle check --no-upgrade --file="$DOTFILES_PATH/mac/brew/Brewfile"
   fi
 
   step "Git & GitHub"
   local key
   key="$(cd "$HOME" && git config user.signingkey || true)"
   key="${key/#\~/$HOME}"
-  check "Signing key ${key/#$HOME/~} exists" test -f "$key"
+  check --fix "dot secrets pull" "Signing key ${key/#$HOME/~} exists" test -f "$key"
   # shellcheck disable=SC2016  # $1 is expanded by the inner sh
-  check "Commit signing works" sh -c 'echo test | ssh-keygen -Y sign -f "$1" -n git >/dev/null' _ "$key"
-  soft "GitHub CLI logged in (gh auth login)" gh auth status
+  check --fix "dot secrets pull" "Commit signing works" sh -c 'echo test | ssh-keygen -Y sign -f "$1" -n git >/dev/null' _ "$key"
+  soft --fix "gh auth login" "GitHub CLI logged in" gh auth status
+
+  step "Secrets ($(awk '$1 == "provider" { print $2; exit }' "$DOTFILES_PATH/profiles/$(dotfiles_profile)/secrets.txt" 2>/dev/null || echo none))"
+  # shellcheck source=lib/secrets.sh
+  source "$DOTFILES_PATH/lib/secrets.sh"
+  local item dest
+  while IFS=$'\t' read -r item dest; do
+    if [[ "$dest" == *.local && ! -f "$dest" ]]; then
+      info "${dest/#$HOME/~} not present (optional; dot secrets pull if you keep one)"
+    else
+      soft --fix "dot secrets pull" "${dest/#$HOME/~}" test -f "$dest"
+    fi
+  done < <(secrets_list)
 
   step "AI"
-  soft "Claude Code installed" has claude
-  soft "Claude settings managed by dotfiles" test -L "$HOME/.claude/settings.json"
+  soft --fix "dot install bundle" "Claude Code installed" has claude
 
   echo
   if ((fails)); then

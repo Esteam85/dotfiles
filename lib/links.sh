@@ -65,7 +65,7 @@ links_check() {
     if [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
       ok "${dest/#$HOME/~}"
     else
-      err "${dest/#$HOME/~} is not linked to the repo (run: dot link)"
+      err "${dest/#$HOME/~} is not linked to the repo (fix: dot link)"
       bad=1
     fi
   done < <(links_list)

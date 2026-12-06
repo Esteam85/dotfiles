@@ -22,6 +22,7 @@ const (
 	screenRun
 	screenDrift
 	screenBackups
+	screenMacos
 )
 
 // What the profile picker is for.
@@ -94,6 +95,7 @@ type model struct {
 
 	drift     driftState
 	backups   backupsState
+	macos     macosState
 	fixCursor int
 	after     afterRun // where to go when an interactive command returns
 
@@ -138,6 +140,7 @@ func newModel(eng Engine, flow string) *model {
 		{"👤", "Perfil", "Cambia entre personal / work", (*model).startProfile},
 		{"🔐", "Secretos", "Llaves SSH y ~/.*.local desde Bitwarden / 1Password", (*model).startSecrets},
 		{"🔗", "Re-enlazar symlinks", "dot link", (*model).startLink},
+		{"🍎", "Ajustes de macOS", "Teclado, Dock, trackpad…: el repo vs. este Mac", (*model).openMacos},
 		{"🗂 ", "Respaldos", "Restaura o manda a la Papelera los *.backup y migraciones", (*model).openBackups},
 		{"🧹", "Desinstalar", "Quita los symlinks y restaura los backups", (*model).startUninstall},
 		{"🤖", "Abrir Claude en el repo", "dot ai", (*model).startAI},
@@ -364,6 +367,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onDrift(msg)
 		return m, nil
 
+	case macosMsg:
+		m.onMacos(msg)
+		return m, nil
+
 	case backupsMsg:
 		m.backups.loading, m.backups.list, m.backups.err = false, msg.list, msg.err
 		m.backups.cursor = min(m.backups.cursor, max(len(msg.list)-1, 0))
@@ -488,6 +495,9 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 
 	case screenBackups:
 		return m.backupsKey(key)
+
+	case screenMacos:
+		return m.macosKey(key)
 
 	case screenRun:
 		r := m.run

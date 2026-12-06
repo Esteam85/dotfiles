@@ -21,6 +21,7 @@ const (
 	screenProfile
 	screenRun
 	screenDrift
+	screenBackups
 )
 
 // What the profile picker is for.
@@ -92,6 +93,7 @@ type model struct {
 	follow bool
 
 	drift     driftState
+	backups   backupsState
 	fixCursor int
 	after     afterRun // where to go when an interactive command returns
 
@@ -136,6 +138,7 @@ func newModel(eng Engine, flow string) *model {
 		{"👤", "Perfil", "Cambia entre personal / work", (*model).startProfile},
 		{"🔐", "Secretos", "Llaves SSH y ~/.*.local desde Bitwarden / 1Password", (*model).startSecrets},
 		{"🔗", "Re-enlazar symlinks", "dot link", (*model).startLink},
+		{"🗂 ", "Respaldos", "Restaura o manda a la Papelera los *.backup y migraciones", (*model).openBackups},
 		{"🧹", "Desinstalar", "Quita los symlinks y restaura los backups", (*model).startUninstall},
 		{"🤖", "Abrir Claude en el repo", "dot ai", (*model).startAI},
 		{"👋", "Salir", "", func(*model) tea.Cmd { return tea.Quit }},
@@ -361,6 +364,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onDrift(msg)
 		return m, nil
 
+	case backupsMsg:
+		m.backups.loading, m.backups.list, m.backups.err = false, msg.list, msg.err
+		m.backups.cursor = min(m.backups.cursor, max(len(msg.list)-1, 0))
+		return m, nil
+
 	case sudoReadyMsg:
 		if msg.err != nil {
 			m.flash = "Sin contraseña de sudo no puedo seguir: " + msg.err.Error()
@@ -477,6 +485,9 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 
 	case screenDrift:
 		return m.driftKey(key)
+
+	case screenBackups:
+		return m.backupsKey(key)
 
 	case screenRun:
 		r := m.run

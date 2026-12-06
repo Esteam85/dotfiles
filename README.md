@@ -117,6 +117,7 @@ dot install bundle apps
 - **Instalar**: checklist de pasos, barra de progreso y log en vivo.
 - **Doctor**: cada problema trae su arreglo; eliges uno, Enter, y vuelve a revisar. Con `a` le pregunta a Claude.
 - **Sincronizar**: lo que instalaste a mano y no está en el repo (Homebrew, casks, extensiones de VS Code): lo marcas y eliges si va al Brewfile compartido, al del perfil o a `~/.Brewfile.local`. También instala lo que el repo tiene y a ese Mac le falta.
+- **Respaldos**: los `*.backup.<fecha>` que dejan `link`/`secrets` y las carpetas de `migrate`; restauras con Enter (lo actual se respalda antes) y `t` manda los de más de 30 días a la Papelera.
 - **Actualizar**, **Perfil**, **Secretos**, **Re-enlazar**.
 - **Migrar un Mac viejo** y **Desinstalar**: primero una vista previa (`--dry-run`), después confirmas.
 - `d` activa el modo dry-run para todo; pide la contraseña de sudo una sola vez.
@@ -137,6 +138,7 @@ compila con Go si lo tienes, o baja el binario de la release.
 | `dot status [--porcelain]` | Versión, perfil, rama y si el clon está al día con GitHub |
 | `dot link` | Solo symlinks (`symlinks/links.txt` + `profiles/<perfil>/links.txt`) |
 | `dot secrets [pull\|push]` | Llaves SSH y `~/.*.local` desde Bitwarden / 1Password |
+| `dot backups [restore <path>\|clean]` | Lista, restaura o manda a la Papelera los respaldos |
 | `dot drift [add …]` | Qué instalaste a mano que no está en el repo (y al revés); `add` lo declara |
 | `dot uninstall` | Quita los symlinks y restaura los backups (el repo, los paquetes y tus `*.local` quedan) |
 | `dot profile [personal\|work]` | Ver o cambiar el perfil de esta Mac |

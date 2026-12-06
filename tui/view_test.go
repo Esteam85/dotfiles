@@ -121,3 +121,27 @@ func TestDoctorFixesAndDrift(t *testing.T) {
 	}
 	m.run.cancel()
 }
+
+func TestBackupsScreen(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 40})
+	m.openBackups()
+	m.Update(backupsMsg{list: parseBackups("file\t20261205150909\t/h/.zprofile.backup.20261205150909\t/h/.zprofile\n" +
+		"migrate\t20261206100000\t/h/.local/state/dotfiles/migrate-20261206100000\t/h/.dotfiles\n")})
+	if len(m.backups.list) != 2 || m.backups.list[0].When() != "2026-12-05 15:09" {
+		t.Fatalf("parse: %+v", m.backups.list)
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	show(t, "backups-confirm", m.View())
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	if m.run == nil || strings.Join(m.run.spec.Args, " ") != "backups restore /h/.zprofile.backup.20261205150909" || m.run.spec.After != afterBackups {
+		t.Fatalf("restore run: %+v", m.run)
+	}
+	m.run.cancel()
+	m.openBackups()
+	m.Update(backupsMsg{list: parseBackups("migrate\t20261206100000\t/h/m\t/h/.dotfiles\n")})
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.backups.confirm || !strings.Contains(m.flash, "git clone") {
+		t.Fatalf("migration backups are restored by hand")
+	}
+}

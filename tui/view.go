@@ -22,6 +22,8 @@ func (m *model) View() string {
 		body = m.viewRun()
 	case screenDrift:
 		body = m.viewDrift()
+	case screenBackups:
+		body = m.viewBackups()
 	default:
 		body = m.viewHome()
 	}

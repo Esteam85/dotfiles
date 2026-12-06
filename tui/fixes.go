@@ -51,6 +51,7 @@ const (
 	afterHome afterRun = iota
 	afterDoctor
 	afterDrift
+	afterBackups
 )
 
 func (m *model) goAfter(a afterRun) tea.Cmd {
@@ -60,6 +61,8 @@ func (m *model) goAfter(a afterRun) tea.Cmd {
 		return m.startDoctor()
 	case afterDrift:
 		return m.openDrift()
+	case afterBackups:
+		return m.openBackups()
 	default:
 		m.screen = screenHome
 		return nil

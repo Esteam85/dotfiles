@@ -1,0 +1,26 @@
+# macOS settings applied by `dot install macos` and checked by `dot macos` / `dot doctor`.
+# One per line: group | description | domain | key | type | value
+# domain "currentHost:<domain>" uses `defaults -currentHost`. Types: bool, int, float, string.
+# Settings that are not a single value (input sources, default browser) live in mac/macos.sh.
+
+Keyboard | Fast key repeat               | NSGlobalDomain | KeyRepeat                              | int   | 1
+Keyboard | Short delay before repeat     | NSGlobalDomain | InitialKeyRepeat                       | int   | 12
+Keyboard | Tab moves between all controls| NSGlobalDomain | AppleKeyboardUIMode                    | int   | 3
+Keyboard | Fn changes the input language | NSGlobalDomain | com.apple.keyboard.fnState             | bool  | false
+Keyboard | No autocorrect                | NSGlobalDomain | NSAutomaticSpellingCorrectionEnabled   | bool  | false
+
+Trackpad | Tap to click                  | com.apple.AppleMultitouchTrackpad                  | Clicking                | bool | true
+Trackpad | Three-finger drag             | com.apple.AppleMultitouchTrackpad                  | TrackpadThreeFingerDrag | bool | true
+Trackpad | Tap to click (Bluetooth)      | com.apple.driver.AppleBluetoothMultitouch.trackpad | Clicking                | bool | true
+Trackpad | Three-finger drag (Bluetooth) | com.apple.driver.AppleBluetoothMultitouch.trackpad | TrackpadThreeFingerDrag | bool | true
+
+Dock     | Auto-hide                     | com.apple.dock | autohide                    | bool  | true
+Dock     | Fast hide/show animation      | com.apple.dock | autohide-time-modifier      | float | 0.1
+Dock     | No delay before showing       | com.apple.dock | autohide-delay              | float | 0
+Dock     | No delay in full screen       | com.apple.dock | autohide-fullscreen-delayed | bool  | false
+Dock     | Icon size                     | com.apple.dock | tilesize                    | int   | 80
+
+Finder   | Show hidden files             | com.apple.finder | AppleShowAllFiles | bool | true
+
+Menu bar | Tighter icon padding          | currentHost:-globalDomain | NSStatusItemSelectionPadding | int | 6
+Menu bar | Tighter icon spacing          | currentHost:-globalDomain | NSStatusItemSpacing          | int | 6

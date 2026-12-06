@@ -17,7 +17,7 @@ active one with `dot profile`.
 | Shell function / keybinding | `shell/functions.sh` (AI-related ones in `shell/ai.zsh`). |
 | Environment variable | `shell/exports.sh`; PATH entries in `shell/zsh/.zprofile`. |
 | Config file to sync (e.g. `~/.config/foo/config`) | Copy it into the repo (e.g. `config/foo/config`), add `config/foo/config -> $HOME/.config/foo/config` to `symlinks/links.txt`, run `dot link`. |
-| macOS setting | `mac/macos.sh`: `defaults write` with the full value (idempotent). |
+| macOS setting | A line in `mac/defaults.txt` (`group \| description \| domain \| key \| type \| value`) so `dot macos`/doctor check it; only arrays and non-`defaults` settings go in `mac/macos.sh`. |
 | VS Code extension | `ides/vscode/extensions.txt`. |
 | Company-specific, secret or one-Mac-only | `~/.zshrc.local`, `~/.gitconfig.local` or `~/.Brewfile.local`; never the repo (it is public). |
 

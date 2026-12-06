@@ -204,4 +204,30 @@ compgen -G "$HOME/.Trash/.zshenv.backup.*" >/dev/null || compgen -G "$HOME/.loca
   || fail "backups: not in the Trash"
 compgen -G "$HOME/.local/state/dotfiles/migrate-*" >/dev/null || fail "backups: recent migrate backup was cleaned"
 
+echo "== macos: compare, keep and apply settings (fake defaults, on the migrated copy)"
+cat >"$STUBS/defaults" <<'EOF2'
+#!/usr/bin/env bash
+host=""; [[ "$1" == -currentHost ]] && { host="host."; shift; }
+f="$FAKE_DEFAULTS/$host$2.$3"
+case "$1" in
+  read) [[ -f "$f" ]] && cat "$f" ;;
+  write) v="$5"; [[ "$4" == -bool ]] && { [[ "$v" == true ]] && v=1 || v=0; }; echo "$v" >"$f" ;;
+  *) exit 0 ;;
+esac
+EOF2
+chmod +x "$STUBS/defaults"
+export FAKE_DEFAULTS="$WORK/defaults"; mkdir -p "$FAKE_DEFAULTS"
+M() { PATH="$STUBS:$PATH" DOTFILES_PATH="$D" "$D/bin/dot" macos "$@"; }
+n="$(grep -c '^diff' <<<"$(M --porcelain)")"
+[[ "$n" == "$(grep -cE '^[^#].*\|' "$D/mac/defaults.txt")" ]] || fail "macos: everything should differ on a blank Mac ($n)"
+PATH="$STUBS:$PATH" DOTFILES_PATH="$D" bash -c 'source "$DOTFILES_PATH/lib/macos.sh"; macos_apply'
+grep -q '^diff' <<<"$(M --porcelain)" && fail "macos: settings differ after apply"
+echo 64 >"$FAKE_DEFAULTS/com.apple.dock.tilesize"
+grep -q $'^diff\tDock\tIcon size\t64\t' <<<"$(M --porcelain)" || fail "macos: changed value not reported"
+M --dry-run keep tilesize >/dev/null
+grep -qE 'tilesize +\| int +\| 80$' "$D/mac/defaults.txt" || fail "macos: keep --dry-run changed the file"
+M keep tilesize >/dev/null
+grep -qE 'tilesize +\| int +\| 64$' "$D/mac/defaults.txt" || fail "macos: keep did not declare 64"
+grep -q '^diff' <<<"$(M --porcelain)" && fail "macos: differs after keep"
+
 echo "OK"

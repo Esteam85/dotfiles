@@ -6,7 +6,7 @@ and released with semver tags. Read this before changing anything.
 ## Layout
 | Path | What |
 |---|---|
-| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, secrets, drift, backups, uninstall, profile, check, release, ai, tui |
+| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, secrets, drift, backups, macos, uninstall, profile, check, release, ai, tui |
 | `tui/` | `dot-tui`: Go + Bubble Tea front-end. It only runs `bin/dot`; never put setup logic in Go |
 | `lib/common.sh` | Logging, `run` (honors `DRY_RUN=1`), helpers |
 | `lib/steps.sh` | Install steps (`ALL_STEPS`). Each one is idempotent |
@@ -20,7 +20,8 @@ and released with semver tags. Read this before changing anything.
 | `shell/*.sh`, `shell/*.zsh` | aliases, functions, AI helpers, update notice |
 | `git/` | `.gitconfig`, global `ignore`, `allowed_signers` |
 | `mac/brew/Brewfile` | Curated package list, grouped by category |
-| `mac/macos.sh` | `defaults write` settings |
+| `mac/defaults.txt` + `lib/macos.sh` | Single-value `defaults` settings as a table; `dot macos` compares, `keep` declares this Mac's |
+| `mac/macos.sh` | Applies the table plus settings that are not one value (input sources, browser) |
 | `mac/docker/colima.sh` | Colima VM (never deletes it) |
 | `profiles/<name>/` | Per-machine layer: `zshrc.zsh`, `gitconfig`, `Brewfile`, `links.txt`, `secrets.txt` (`personal`, `work`) |
 | `mac/duti/`, `mac/aerospace/` | Default apps per extension; AeroSpace window manager config |

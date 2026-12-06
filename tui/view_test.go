@@ -145,3 +145,27 @@ func TestBackupsScreen(t *testing.T) {
 		t.Fatalf("migration backups are restored by hand")
 	}
 }
+
+func TestMacosScreen(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 40})
+	m.openMacos()
+	m.Update(macosMsg{list: parseSettings("ok\tKeyboard\tFast key repeat\t1\t1\tKeyRepeat\t6\n" +
+		"diff\tDock\tIcon size\t83\t80\ttilesize\t22\n")})
+	if len(m.macos.list) != 2 || m.macos.cursor != 1 || m.macos.diffs() != 1 {
+		t.Fatalf("parse/cursor: %+v", m.macos)
+	}
+	show(t, "macos", m.View())
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	if m.run == nil || strings.Join(m.run.spec.Args, " ") != "macos keep tilesize" || m.run.spec.After != afterMacos {
+		t.Fatalf("keep run: %+v", m.run)
+	}
+	m.run.cancel()
+	m.openMacos()
+	m.Update(macosMsg{list: parseSettings("diff\tDock\tIcon size\t83\t80\ttilesize\t22\n")})
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	if m.run == nil || strings.Join(m.run.spec.Args, " ") != "install macos" {
+		t.Fatalf("apply run: %+v", m.run)
+	}
+	m.run.cancel()
+}

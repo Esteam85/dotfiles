@@ -6,17 +6,13 @@ set -euo pipefail
 # Close System Settings so it does not overwrite what we write here.
 osascript -e 'tell application "System Settings" to quit' >/dev/null 2>&1 || true
 
-# --- Keyboard ---------------------------------------------------------------
-# Fast key repeat
-defaults write NSGlobalDomain KeyRepeat -int 1
-defaults write NSGlobalDomain InitialKeyRepeat -int 12
-# Use keyboard navigation to move focus between controls
-defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
-# Fn key changes the input language
-defaults write -g com.apple.keyboard.fnState -bool false
-# No autocorrect
-defaults write -g NSAutomaticSpellingCorrectionEnabled -bool false
+# Single-value settings are declared in mac/defaults.txt (checked by `dot macos`).
+DOTFILES_PATH="${DOTFILES_PATH:-$(cd "$(dirname "$0")/.." && pwd)}"
+# shellcheck source=lib/macos.sh
+source "$DOTFILES_PATH/lib/macos.sh"
+macos_apply
 
+# --- Keyboard ---------------------------------------------------------------
 # Input sources: U.S. (default) + Latin American. Written as a whole array so
 # re-running never duplicates entries.
 US='{ InputSourceKind = "Keyboard Layout"; "KeyboardLayout ID" = 0; "KeyboardLayout Name" = "U.S."; }'
@@ -28,28 +24,6 @@ defaults write com.apple.HIToolbox AppleEnabledInputSources -array "$US" "$LATAM
 defaults write com.apple.HIToolbox AppleSelectedInputSources -array "$US"
 # Older versions of this script appended to this unused key on every run.
 defaults delete -g AppleKeyboardLayouts >/dev/null 2>&1 || true
-
-# --- Trackpad ---------------------------------------------------------------
-# Tap to click and three-finger drag (built-in and Bluetooth trackpads)
-for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
-  defaults write "$domain" Clicking -bool true
-  defaults write "$domain" TrackpadThreeFingerDrag -bool true
-done
-
-# --- Dock -------------------------------------------------------------------
-defaults write com.apple.dock autohide -bool true
-defaults write com.apple.dock autohide-time-modifier -float 0.1
-defaults write com.apple.dock autohide-delay -float 0
-defaults write com.apple.dock autohide-fullscreen-delayed -bool false
-defaults write com.apple.dock tilesize -int 80
-
-# --- Finder -----------------------------------------------------------------
-defaults write com.apple.finder AppleShowAllFiles -bool true
-
-# --- Menu bar -----------------------------------------------------------------
-# Tighter spacing between menu bar icons (fits more on notched screens)
-defaults -currentHost write -globalDomain NSStatusItemSelectionPadding -int 6
-defaults -currentHost write -globalDomain NSStatusItemSpacing -int 6
 
 # --- Default browser --------------------------------------------------------
 # Writing LaunchServices plists by hand is unreliable; `defaultbrowser` (Brewfile)

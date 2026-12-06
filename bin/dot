@@ -33,6 +33,8 @@ ${C_BOLD}Usage${C_RESET}
   dot backups restore <path> Put a backup back (the current file is backed up first)
   dot backups clean [--older-than DAYS|--all]
                              Move old backups to the Trash (default: older than 30 days)
+  dot macos [--porcelain]    macOS settings: which ones differ from mac/defaults.txt
+  dot macos keep <key>|--all Declare this Mac's values instead (apply the repo's: dot install macos)
   dot uninstall              Remove the symlinks and restore the backups (repo and apps stay)
   dot tui                    Open the TUI explicitly
   dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
@@ -263,6 +265,19 @@ $report"
     fi
   done < <(secrets_list)
 
+  if is_macos; then
+    step "macOS settings"
+    # shellcheck source=lib/macos.sh
+    source "$DOTFILES_PATH/lib/macos.sh"
+    local nd
+    nd="$(macos_list | grep -c '^diff' || true)"
+    if ((nd)); then
+      warn "$nd setting(s) differ from mac/defaults.txt, see dot macos (fix: dot install macos)"
+    else
+      ok "Settings match mac/defaults.txt"
+    fi
+  fi
+
   step "AI"
   soft --fix "dot install bundle" "Claude Code installed" has claude
 
@@ -341,6 +356,18 @@ cmd_drift() {
     --porcelain) drift_list ;;
     add) shift; drift_add "$@" ;;
     *) die "Usage: dot drift [--porcelain] | dot drift add [--to shared|profile|local] kind:name..." ;;
+  esac
+}
+
+cmd_macos() {
+  has defaults || die "dot macos needs macOS (the defaults command)"
+  # shellcheck source=lib/macos.sh
+  source "$DOTFILES_PATH/lib/macos.sh"
+  case "${1:-}" in
+    "") macos_report ;;
+    --porcelain) macos_list ;;
+    keep) shift; macos_keep "$@" ;;
+    *) die "Usage: dot macos [--porcelain | keep <key>...|--all]  (apply the repo's: dot install macos)" ;;
   esac
 }
 
@@ -532,7 +559,7 @@ main() {
     if [[ -t 0 && -t 1 ]] && tui_path >/dev/null; then cmd=tui; else cmd=help; fi
   fi
   case "$cmd" in
-    install | update | migrate | doctor | status | link | secrets | drift | backups | uninstall | profile | check | version | release | ai | edit | tui)
+    install | update | migrate | doctor | status | link | secrets | drift | backups | macos | uninstall | profile | check | version | release | ai | edit | tui)
       "cmd_$cmd" "$@" ;;
     -v | --version) cmd_version ;;
     help | -h | --help) usage ;;

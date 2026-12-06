@@ -9,6 +9,20 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.4.0](https://github.com/Esteam85/dotfiles/compare/v1.3.0...HEAD) (2026-12-06)
+
+### Features
+
+* **tui:** add an Ajustes de macOS screen
+([2ebe31a](https://github.com/Esteam85/dotfiles/commit/2ebe31acc2af8ed7873a62cd220ea35b5c54e30b))
+* **macos:** declare settings in a table and compare them with dot macos
+([336158c](https://github.com/Esteam85/dotfiles/commit/336158c4d68f5c85c009fd4a9b1075deb4e35840))
+* **tui:** add a Respaldos screen
+([370382b](https://github.com/Esteam85/dotfiles/commit/370382b7d74fc51c8aaf0cb1c9d3632892d9b0dd))
+* **backups:** list, restore and trash the dotfiles' backups
+([ca95d33](https://github.com/Esteam85/dotfiles/commit/ca95d3320590a8c9edb3af5dde8937b4340df6b4))
+
 ## [v1.3.0](https://github.com/Esteam85/dotfiles/compare/v1.2.1...HEAD) (2026-12-05)
 
 ### Features

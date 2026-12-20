@@ -14,6 +14,14 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.8.0](https://github.com/Esteam85/dotfiles/compare/v1.7.0...HEAD) (2026-12-20)
+
+### Features
+
+* **links:** retire the Rocket database link instead of versioning a live file
+([558068c](https://github.com/Esteam85/dotfiles/commit/558068c6ea0933240b63a79a77055b7364fe4446))
+
 ## [v1.7.0](https://github.com/Esteam85/dotfiles/compare/v1.6.1...HEAD) (2026-12-20)
 
 ### Features

@@ -6,7 +6,7 @@ and released with semver tags. Read this before changing anything.
 ## Layout
 | Path | What |
 |---|---|
-| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, secrets, drift, backups, macos, uninstall, profile, check, release, ai, tui |
+| `bin/dot` | The CLI: install, update, migrate, doctor, status, link, secrets, drift, backups, macos, cheatsheet, changes, apps, uninstall, profile, check, release, ai, tui |
 | `tui/` | `dot-tui`: Go + Bubble Tea front-end. It only runs `bin/dot`; never put setup logic in Go |
 | `lib/common.sh` | Logging, `run` (honors `DRY_RUN=1`), helpers |
 | `lib/steps.sh` | Install steps (`ALL_STEPS`). Each one is idempotent |
@@ -14,6 +14,9 @@ and released with semver tags. Read this before changing anything.
 | `lib/secrets.sh` + `profiles/*/secrets.txt` | SSH keys and `~/.*.local` from Bitwarden (personal) / 1Password (work) |
 | `lib/backups.sh` | `dot backups`: list/restore `*.backup.*` and `migrate-*`; clean = move to the Trash |
 | `lib/drift.sh` | `dot drift`: installed-but-undeclared packages/extensions and the reverse |
+| `lib/changes.sh` | `dot changes`: uncommitted repo changes; commit only chosen paths; discard saves a patch first |
+| `lib/apps.sh` | `dot apps`: default app per extension, read from `mac/duti/default-app-extensions.sh` |
+| `lib/cheatsheet.sh` + `shell/cheatsheet.txt` | `dot cheatsheet`: what every alias/function/key binding does; `--check` enforces it |
 | `bootstrap.sh` | `curl … \| bash` entry point for a brand-new Mac |
 | `install.sh` | Backwards-compatible alias of `dot install` |
 | `shell/zsh/.zshenv` `.zprofile` `.zshrc` | zsh entry points (vars / PATH / interactive) |
@@ -46,6 +49,11 @@ and released with semver tags. Read this before changing anything.
 - Secrets never go in the repo: `secrets.txt` only lists generic vault item names.
 - Third-party taps must be trusted (`brew trust`); `step_bundle` trusts the Brewfiles' taps.
 - New dotfile to manage → add a line to `symlinks/links.txt` (or the profile's `links.txt`).
+- New alias, shell function or key binding → also add it to `shell/cheatsheet.txt`
+  (`dot cheatsheet --check` and the smoke test fail otherwise).
+- **TUI screens teach**: every screen with options has an ℹ panel (`tui/help.go`) that explains the
+  highlighted one. New menu item, install step, profile, macOS setting or file extension → add its
+  text there; tests fail when one is missing. Keep list screens windowed so the panel still fits.
 - New package → add it to the right section of `mac/brew/Brewfile` with `brew`/`cask`.
   Never regenerate it with `brew bundle dump` (it pulls in every dependency).
 - Secrets and per-machine config → `~/.zshrc.local` / `~/.gitconfig.local` / `~/.Brewfile.local`.
@@ -62,7 +70,7 @@ and released with semver tags. Read this before changing anything.
 ```sh
 shellcheck -x bin/dot lib/*.sh install.sh bootstrap.sh mac/*.sh mac/docker/*.sh tests/*.sh
 for f in shell/zsh/.z* shell/*.zsh shell/*.sh profiles/*/zshrc.zsh; do zsh -n "$f"; done
-bash tests/smoke.sh          # runs `dot link` against a fake $HOME
+bash tests/smoke.sh          # runs `dot link` against a fake $HOME (also checks the cheatsheet)
 bash tests/no-private.sh     # no /Users/<name> paths or non-personal emails
 # tests/e2e-macos.sh runs in CI after bootstrap on a clean macOS (e2e-macos.yml)
 (cd tui && gofmt -l . && go vet ./... && go test ./...)

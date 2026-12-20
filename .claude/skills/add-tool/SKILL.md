@@ -13,11 +13,11 @@ active one with `dot profile`.
 | Request | Where |
 |---|---|
 | CLI tool / app | `mac/brew/Brewfile`, in the matching section. Check the exact name with `brew info <name>` / `brew info --cask <name>`; add the tap line at the top if it is a third-party tap. |
-| Alias | `shell/aliases.sh`, in the matching group. Check it does not shadow a command (`type <name>`). |
-| Shell function / keybinding | `shell/functions.sh` (AI-related ones in `shell/ai.zsh`). |
+| Alias | `shell/aliases.sh`, in the matching group. Check it does not shadow a command (`type <name>`). Also add a line to `shell/cheatsheet.txt` (`dot cheatsheet --check` fails without it). |
+| Shell function / keybinding | `shell/functions.sh` (AI-related ones in `shell/ai.zsh`), plus its line in `shell/cheatsheet.txt`. |
 | Environment variable | `shell/exports.sh`; PATH entries in `shell/zsh/.zprofile`. |
 | Config file to sync (e.g. `~/.config/foo/config`) | Copy it into the repo (e.g. `config/foo/config`), add `config/foo/config -> $HOME/.config/foo/config` to `symlinks/links.txt`, run `dot link`. |
-| macOS setting | A line in `mac/defaults.txt` (`group \| description \| domain \| key \| type \| value`) so `dot macos`/doctor check it; only arrays and non-`defaults` settings go in `mac/macos.sh`. |
+| macOS setting | A line in `mac/defaults.txt` (`group \| description \| domain \| key \| type \| value`) so `dot macos`/doctor check it; only arrays and non-`defaults` settings go in `mac/macos.sh`. Also add its explanation to `settingHelp` in `tui/help.go` (a test fails otherwise). |
 | VS Code extension | `ides/vscode/extensions.txt`. |
 | Company-specific, secret or one-Mac-only | `~/.zshrc.local`, `~/.gitconfig.local` or `~/.Brewfile.local`; never the repo (it is public). |
 

@@ -49,6 +49,9 @@ and released with semver tags. Read this before changing anything.
 - Secrets never go in the repo: `secrets.txt` only lists generic vault item names.
 - Third-party taps must be trusted (`brew trust`); `step_bundle` trusts the Brewfiles' taps.
 - New dotfile to manage → add a line to `symlinks/links.txt` (or the profile's `links.txt`).
+- Stop managing a link → move its line to `symlinks/retired.txt` (never just delete it): `dot link`
+  then turns it into a real copy on every Mac. `git rm` the repo file only after every Mac has
+  updated, or a pull would delete the file under a Mac that still links to it.
 - New alias, shell function or key binding → also add it to `shell/cheatsheet.txt`
   (`dot cheatsheet --check` and the smoke test fail otherwise).
 - **TUI screens teach**: every screen with options has an ℹ panel (`tui/help.go`) that explains the

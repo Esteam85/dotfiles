@@ -19,6 +19,54 @@ links_list() {
   done
 }
 
+# Prints "src<TAB>dest<TAB>process" for the links listed in symlinks/retired.txt.
+links_retired() {
+  local manifest="$DOTFILES_PATH/symlinks/retired.txt" line src dest proc
+  [[ -f "$manifest" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "${line// }" || "$line" == \#* ]] && continue
+    src="$(echo "${line%%->*}" | xargs)"
+    dest="${line#*->}"
+    proc=""
+    [[ "$dest" == *"|"* ]] && { proc="${dest#*|}"; dest="${dest%%|*}"; }
+    dest="$(echo "$dest" | sed -e 's/^ *//' -e 's/ *$//')"
+    proc="$(echo "$proc" | xargs)"
+    printf '%s\t%s\t%s\n' "$DOTFILES_PATH/$src" "${dest//\$HOME/$HOME}" "$proc"
+  done <"$manifest"
+}
+
+# retire_links: replaces each retired symlink that still points at the repo with a
+# real copy of the file it points to, so the app keeps its data. The copy is checked
+# before it replaces the link, and it waits while the app is open (a running app
+# writes through the link).
+retire_links() {
+  local src dest proc tmp
+  while IFS=$'\t' read -r src dest proc; do
+    [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]] || continue
+    if [[ ! -e "$src" ]]; then
+      run rm "$dest"
+      info "removed ${dest/#$HOME/~} (it pointed at a file that is gone)"
+      continue
+    fi
+    if [[ -n "$proc" ]] && pgrep -qx "$proc"; then
+      warn "${dest/#$HOME/~} is still a link into the repo, but $proc is open: quit it and run dot link again"
+      continue
+    fi
+    tmp="$dest.dotfiles-tmp.$$"
+    if [[ "$DRY_RUN" == 1 ]]; then
+      info "[dry-run] would replace the link ${dest/#$HOME/~} with a copy of $src"
+      continue
+    fi
+    if ! cp -p "$src" "$tmp" || ! cmp -s "$src" "$tmp"; then
+      rm -f "$tmp"
+      warn "could not copy $src; left ${dest/#$HOME/~} as it was"
+      continue
+    fi
+    mv -f "$tmp" "$dest"
+    info "unlinked ${dest/#$HOME/~} (now a real file, no longer in sync with the repo)"
+  done < <(links_retired)
+}
+
 # link_one <src> <dest>: idempotent; backs up whatever is in the way.
 link_one() {
   local src="$1" dest="$2"
@@ -43,6 +91,7 @@ link_one() {
 
 link_all() {
   local src dest
+  retire_links
   while IFS=$'\t' read -r src dest; do
     link_one "$src" "$dest"
   done < <(links_list)

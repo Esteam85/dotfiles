@@ -279,15 +279,15 @@ if C discard a-new.txt >/dev/null 2>&1; then fail "changes: discard accepted a n
 [[ "$(patches)" == "$n0" ]] || fail "changes: a refused discard still saved a patch"
 "${G[@]}" -C "$D" reset -q a-new.txt; rm -f "$D/a-new.txt"
 # a binary that an app rewrites by itself needs --force, for both commit and discard
-printf 'changed-by-the-app' >>"$D/mac/Rocket/rocket.db"
-grep -q $'^M\tmac/Rocket/rocket.db\t0\t-\t-\t' <<<"$(C --porcelain)" || fail "changes: live binary not reported as binary"
+printf '\000changed-by-the-app' >>"$D/mac/iterm2/.hushlogin"
+grep -q $'^M\tmac/iterm2/.hushlogin\t0\t-\t-\t' <<<"$(C --porcelain)" || fail "changes: live binary not reported as binary"
 n0="$(patches)"
-if C commit -m "chore: db" mac/Rocket/rocket.db >/dev/null 2>&1; then fail "changes: committed a live binary without --force"; fi
-if C discard mac/Rocket/rocket.db >/dev/null 2>&1; then fail "changes: discarded a live binary without --force"; fi
+if C commit -m "chore: db" mac/iterm2/.hushlogin >/dev/null 2>&1; then fail "changes: committed a live binary without --force"; fi
+if C discard mac/iterm2/.hushlogin >/dev/null 2>&1; then fail "changes: discarded a live binary without --force"; fi
 [[ "$(patches)" == "$n0" ]] || fail "changes: a refused discard of the live binary saved a patch"
-C discard mac/Rocket/rocket.db --force >/dev/null
+C discard mac/iterm2/.hushlogin --force >/dev/null
 [[ "$(patches)" == "$((n0 + 1))" ]] || fail "changes: forced discard saved no patch"
-"${G[@]}" -C "$D" diff --quiet -- mac/Rocket/rocket.db || fail "changes: forced discard did not restore the binary"
+"${G[@]}" -C "$D" diff --quiet -- mac/iterm2/.hushlogin || fail "changes: forced discard did not restore the binary"
 # same file name in two folders, discarded in the same second: two patches, none overwritten
 echo "# t1" >>"$D/profiles/personal/links.txt"; echo "# t2" >>"$D/profiles/work/links.txt"
 n0="$(patches)"
@@ -332,5 +332,27 @@ A keep md odt >/dev/null
 grep -q '^duti -s com.jetbrains.goland md all' "$D/mac/duti/default-app-extensions.sh" || fail "apps: keep did not declare GoLand"
 grep -q '^duti -s org.libreoffice.script odt all' "$D/mac/duti/default-app-extensions.sh" || fail "apps: keep touched an extension with no current app"
 grep -q $'^ok\t.*\tmd\t' <<<"$(A --porcelain)" || fail "apps: md differs after keep"
+
+echo "== retired links: become real files, wait for a running app, keep the data"
+RET="$HOME/Library/Application Support/Rocket/rocket.db"
+mkdir -p "$(dirname "$RET")"; rm -f "$RET"; ln -s "$REPO/mac/Rocket/rocket.db" "$RET"
+cat >"$STUBS/pgrep" <<'EOF4'
+#!/usr/bin/env bash
+exit "${FAKE_PGREP:-1}"
+EOF4
+chmod +x "$STUBS/pgrep"
+RL() { PATH="$STUBS:$PATH" dot "$@"; }
+FAKE_PGREP=0 RL link >/dev/null 2>&1
+[[ -L "$RET" ]] || fail "retired: the link was replaced while the app was open"
+RL --dry-run link >/dev/null 2>&1
+[[ -L "$RET" ]] || fail "retired: dry-run replaced the link"
+FAKE_PGREP=1 RL link >/dev/null 2>&1
+[[ -f "$RET" && ! -L "$RET" ]] || fail "retired: not a real file after dot link"
+cmp -s "$RET" "$REPO/mac/Rocket/rocket.db" || fail "retired: the copy differs from the original"
+[[ -f "$REPO/mac/Rocket/rocket.db" ]] || fail "retired: the repo file was touched"
+echo "app data" >"$RET"
+FAKE_PGREP=1 RL link >/dev/null 2>&1
+grep -q "app data" "$RET" || fail "retired: a second dot link overwrote the app's own file"
+! grep -q 'Rocket' "$REPO/symlinks/links.txt" || fail "retired: still in links.txt"
 
 echo "OK"

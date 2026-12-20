@@ -26,6 +26,12 @@ func (m *model) View() string {
 		body = m.viewBackups()
 	case screenMacos:
 		body = m.viewMacos()
+	case screenCheat:
+		body = m.viewCheat()
+	case screenChanges:
+		body = m.viewChanges()
+	case screenApps:
+		body = m.viewApps()
 	default:
 		body = m.viewHome()
 	}
@@ -109,7 +115,7 @@ func (m *model) notices() []string {
 		out = append(out, sOK.Render("🆕 Hay una versión nueva (v"+s["latest"]+").")+sDim.Render(" Usa ")+sTitle.Render("Actualizar")+sDim.Render("."))
 	}
 	if n := s["dirty"]; n != "" && n != "0" {
-		out = append(out, sWarn.Render("✎ "+n+" cambio(s) sin commitear en el repo."))
+		out = append(out, sWarn.Render("✎ "+n+" cambio(s) sin commitear en el repo.")+sDim.Render(" Revísalos en ")+sAccent.Render("Cambios del repo")+sDim.Render("."))
 	}
 	if m.stErr != nil && len(s) == 0 {
 		out = append(out, sErr.Render("No pude leer el estado: "+m.stErr.Error()))

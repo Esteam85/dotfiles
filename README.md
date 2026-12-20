@@ -119,6 +119,10 @@ dot install bundle apps
 - **Sincronizar**: lo que instalaste a mano y no está en el repo (Homebrew, casks, extensiones de VS Code): lo marcas y eliges si va al Brewfile compartido, al del perfil o a `~/.Brewfile.local`. También instala lo que el repo tiene y a ese Mac le falta.
 - **Ajustes de macOS**: cada ajuste de `mac/defaults.txt` con su valor en este Mac; `a` aplica los del repo, `m`/`M` declaran los tuyos en el repo.
 - **Respaldos**: los `*.backup.<fecha>` que dejan `link`/`secrets` y las carpetas de `migrate`; restauras con Enter (lo actual se respalda antes) y `t` manda los de más de 30 días a la Papelera.
+- **Cambios del repo**: lo que cambió en `~/.dotfiles` sin commitear. Marcas archivos y commiteas solo esos (el hook revisa el formato y se firma como siempre), ves el diff con `v`, o descartas uno con `d` (antes guarda un parche en `~/.local/state/dotfiles/discarded/`). Nunca hace push. Avisa cuando un archivo del repo es el archivo vivo de una app (un symlink), que por eso cambia solo.
+- **Apps por defecto**: qué app abre cada extensión (`.md`, `.json`, `.docx`…) según `mac/duti/default-app-extensions.sh` frente a este Mac; `a` aplica las del repo, `m`/`M` declaran las tuyas.
+- **Chuleta**: tus alias, funciones y teclas (`dfu`, `ll`, `ask`, `Ctrl+G`…) con qué hace cada una y un ejemplo; `/` filtra.
+- Cada pantalla con opciones trae un panel **ℹ** que explica la opción resaltada.
 - **Actualizar**, **Perfil**, **Secretos**, **Re-enlazar**.
 - **Migrar un Mac viejo** y **Desinstalar**: primero una vista previa (`--dry-run`), después confirmas.
 - `d` activa el modo dry-run para todo; pide la contraseña de sudo una sola vez.
@@ -141,6 +145,9 @@ compila con Go si lo tienes, o baja el binario de la release.
 | `dot secrets [pull\|push]` | Llaves SSH y `~/.*.local` desde Bitwarden / 1Password |
 | `dot backups [restore <path>\|clean]` | Lista, restaura o manda a la Papelera los respaldos |
 | `dot macos [keep <key>\|--all]` | Ajustes de macOS (teclado, Dock, trackpad…) que difieren de `mac/defaults.txt`; `keep` declara los tuyos, `dot install macos` aplica los del repo |
+| `dot cheatsheet [--check]` | Tus alias, funciones y teclas con qué hace cada una (`shell/cheatsheet.txt`); `--check` falla si defines uno y no lo documentas |
+| `dot changes [diff <path>\|commit -m "msg" <path>…\|discard <path>]` | Cambios sin commitear del repo: ver, commitear solo lo que eliges, o revertir un archivo guardando antes su parche (un binario que una app reescribe sola, como `rocket.db`, pide `--force`; la TUI nunca lo toca) |
+| `dot apps [keep <ext>\|--all]` | Qué app abre cada extensión y cuáles difieren de `mac/duti/`; `keep` declara las tuyas, `dot install apps` aplica las del repo |
 | `dot drift [add …]` | Qué instalaste a mano que no está en el repo (y al revés); `add` lo declara |
 | `dot uninstall` | Quita los symlinks y restaura los backups (el repo, los paquetes y tus `*.local` quedan) |
 | `dot profile [personal\|work]` | Ver o cambiar el perfil de esta Mac |

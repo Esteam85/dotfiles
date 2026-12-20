@@ -35,6 +35,17 @@ ${C_BOLD}Usage${C_RESET}
                              Move old backups to the Trash (default: older than 30 days)
   dot macos [--porcelain]    macOS settings: which ones differ from mac/defaults.txt
   dot macos keep <key>|--all Declare this Mac's values instead (apply the repo's: dot install macos)
+  dot cheatsheet [--porcelain|--check]
+                             Your aliases, functions and key bindings, with what each does
+  dot changes [--porcelain]  Uncommitted changes in this repo
+  dot changes diff <path>    Show one change
+  dot changes commit -m "msg" <path>...
+                             Commit only those paths (signed, Conventional Commits hook runs)
+  dot changes discard <path> Revert a tracked file; its diff is saved first
+                             (binaries that an app rewrites by itself need --force)
+  dot apps [--porcelain]     Default app per file extension: which ones differ from the repo
+  dot apps keep <ext>...|--all
+                             Declare this Mac's apps instead (apply the repo's: dot install apps)
   dot uninstall              Remove the symlinks and restore the backups (repo and apps stay)
   dot tui                    Open the TUI explicitly
   dot profile [name]         Show or switch this Mac's profile ($(profiles_list | tr ' ' '|'))
@@ -371,6 +382,42 @@ cmd_macos() {
   esac
 }
 
+cmd_cheatsheet() {
+  # shellcheck source=lib/cheatsheet.sh
+  source "$DOTFILES_PATH/lib/cheatsheet.sh"
+  case "${1:-}" in
+    "") cheatsheet_report ;;
+    --porcelain) cheatsheet_list ;;
+    --check) cheatsheet_check ;;
+    *) die "Usage: dot cheatsheet [--porcelain | --check]" ;;
+  esac
+}
+
+cmd_changes() {
+  # shellcheck source=lib/changes.sh
+  source "$DOTFILES_PATH/lib/changes.sh"
+  case "${1:-}" in
+    "") changes_report ;;
+    --porcelain) changes_list ;;
+    diff) shift; changes_diff "$@" ;;
+    commit) shift; changes_commit "$@" ;;
+    discard) shift; changes_discard "$@" ;;
+    *) die "Usage: dot changes [--porcelain | diff <path> | commit -m msg <path>... | discard <path>]" ;;
+  esac
+}
+
+cmd_apps() {
+  has duti || die "dot apps needs duti (brew install duti)"
+  # shellcheck source=lib/apps.sh
+  source "$DOTFILES_PATH/lib/apps.sh"
+  case "${1:-}" in
+    "") apps_report ;;
+    --porcelain) apps_list ;;
+    keep) shift; apps_keep "$@" ;;
+    *) die "Usage: dot apps [--porcelain | keep <ext>...|--all]  (apply the repo's: dot install apps)" ;;
+  esac
+}
+
 cmd_backups() {
   # shellcheck source=lib/backups.sh
   source "$DOTFILES_PATH/lib/backups.sh"
@@ -559,7 +606,7 @@ main() {
     if [[ -t 0 && -t 1 ]] && tui_path >/dev/null; then cmd=tui; else cmd=help; fi
   fi
   case "$cmd" in
-    install | update | migrate | doctor | status | link | secrets | drift | backups | macos | uninstall | profile | check | version | release | ai | edit | tui)
+    install | update | migrate | doctor | status | link | secrets | drift | backups | macos | cheatsheet | changes | apps | uninstall | profile | check | version | release | ai | edit | tui)
       "cmd_$cmd" "$@" ;;
     -v | --version) cmd_version ;;
     help | -h | --help) usage ;;

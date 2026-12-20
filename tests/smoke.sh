@@ -230,4 +230,107 @@ M keep tilesize >/dev/null
 grep -qE 'tilesize +\| int +\| 64$' "$D/mac/defaults.txt" || fail "macos: keep did not declare 64"
 grep -q '^diff' <<<"$(M --porcelain)" && fail "macos: differs after keep"
 
+echo "== cheatsheet: every alias, function and key binding is listed"
+dot cheatsheet --check >/dev/null || fail "cheatsheet: repo shortcuts missing from shell/cheatsheet.txt"
+[[ "$(dot cheatsheet --porcelain | wc -l)" -ge 20 ]] || fail "cheatsheet: too few entries"
+grep -q $'\tnpm run build 2>&1 | why$' <<<"$(dot cheatsheet --porcelain)" || fail "cheatsheet: example with a pipe was cut"
+CS="$WORK/cs"; mkdir -p "$CS/shell" "$CS/lib"
+cp "$D/shell/cheatsheet.txt" "$CS/shell/"; cp "$D/lib/cheatsheet.sh" "$D/lib/common.sh" "$CS/lib/"
+cp "$D"/shell/*.sh "$D"/shell/*.zsh "$CS/shell/"
+echo "alias newalias='echo hi'" >>"$CS/shell/aliases.sh"
+if DOTFILES_PATH="$CS" bash -c 'source "$DOTFILES_PATH/lib/common.sh"; source "$DOTFILES_PATH/lib/cheatsheet.sh"; cheatsheet_check' >/dev/null 2>&1; then
+  fail "cheatsheet: an undocumented alias passed the check"
+fi
+
+echo "== changes: list, diff, commit only what is asked, discard with a saved patch"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=noreply@github.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=noreply@github.com
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false
+rm -f "$HOME/.gitconfig" # the backups test left a fake one that git rejects
+C() { DOTFILES_PATH="$D" "$D/bin/dot" changes "$@"; }
+"${G[@]}" -C "$D" add -A && "${G[@]}" -C "$D" commit -qm "baseline"
+echo "first" >"$D/c-new.txt"; echo "# edit" >>"$D/README.md"
+grep -q $'^?\tc-new.txt\t0\t1\t0\t' <<<"$(C --porcelain)" || fail "changes: untracked file not listed"
+grep -q $'^M\tREADME.md\t0\t1\t0\t' <<<"$(C --porcelain)" || fail "changes: modified file not listed"
+grep -q '^+first' <<<"$(C diff c-new.txt)" || fail "changes: diff of a new file"
+grep -q '^+# edit' <<<"$(C diff README.md)" || fail "changes: diff of a modified file"
+if C diff ../etc/passwd >/dev/null 2>&1; then fail "changes: diff accepted a path that is not a change"; fi
+if C commit -m "" README.md >/dev/null 2>&1; then fail "changes: empty message accepted"; fi
+"${G[@]}" -C "$D" add README.md
+C --dry-run commit -m "feat: x" c-new.txt >/dev/null
+[[ "$("${G[@]}" -C "$D" rev-list --count HEAD)" == 2 ]] || fail "changes: dry-run committed"
+C commit -m "feat: add c-new" c-new.txt >/dev/null
+[[ "$("${G[@]}" -C "$D" log -1 --format=%s)" == "feat: add c-new" ]] || fail "changes: commit not made"
+[[ "$("${G[@]}" -C "$D" show --name-only --format= HEAD)" == c-new.txt ]] || fail "changes: commit took staged files it was not asked for"
+if C discard c-new.txt >/dev/null 2>&1; then fail "changes: discarded a file that is already committed and clean"; fi
+# a staged rename must commit as a rename: the old path leaves HEAD in the same commit
+"${G[@]}" -C "$D" mv c-new.txt c-moved.txt
+grep -q $'^R\tc-moved.txt\t1\t.*\tc-new.txt$' <<<"$(C --porcelain)" || fail "changes: rename not reported with its original path"
+if C discard c-moved.txt >/dev/null 2>&1; then fail "changes: discard accepted a renamed file"; fi
+C commit -m "chore: rename c-new" c-moved.txt >/dev/null
+grep -qx c-new.txt <<<"$("${G[@]}" -C "$D" ls-tree HEAD --name-only)" && fail "changes: rename left the old path in HEAD"
+grep -qx c-moved.txt <<<"$("${G[@]}" -C "$D" ls-tree HEAD --name-only)" || fail "changes: rename did not add the new path"
+# only the README.md staged earlier on purpose may remain: no dangling deletion of the old name
+[[ "$("${G[@]}" -C "$D" diff --cached --name-only)" == README.md ]] || fail "changes: rename left a staged change behind"
+patches() { { compgen -G "$HOME/.local/state/dotfiles/discarded/*.patch" || true; } | wc -l | tr -d ' '; }
+# a new staged file has nothing in HEAD to go back to: refuse before saving any patch
+echo "n" >"$D/a-new.txt"; "${G[@]}" -C "$D" add a-new.txt
+n0="$(patches)"
+if C discard a-new.txt >/dev/null 2>&1; then fail "changes: discard accepted a new staged file"; fi
+[[ "$(patches)" == "$n0" ]] || fail "changes: a refused discard still saved a patch"
+"${G[@]}" -C "$D" reset -q a-new.txt; rm -f "$D/a-new.txt"
+# a binary that an app rewrites by itself needs --force, for both commit and discard
+printf 'changed-by-the-app' >>"$D/mac/Rocket/rocket.db"
+grep -q $'^M\tmac/Rocket/rocket.db\t0\t-\t-\t' <<<"$(C --porcelain)" || fail "changes: live binary not reported as binary"
+n0="$(patches)"
+if C commit -m "chore: db" mac/Rocket/rocket.db >/dev/null 2>&1; then fail "changes: committed a live binary without --force"; fi
+if C discard mac/Rocket/rocket.db >/dev/null 2>&1; then fail "changes: discarded a live binary without --force"; fi
+[[ "$(patches)" == "$n0" ]] || fail "changes: a refused discard of the live binary saved a patch"
+C discard mac/Rocket/rocket.db --force >/dev/null
+[[ "$(patches)" == "$((n0 + 1))" ]] || fail "changes: forced discard saved no patch"
+"${G[@]}" -C "$D" diff --quiet -- mac/Rocket/rocket.db || fail "changes: forced discard did not restore the binary"
+# same file name in two folders, discarded in the same second: two patches, none overwritten
+echo "# t1" >>"$D/profiles/personal/links.txt"; echo "# t2" >>"$D/profiles/work/links.txt"
+n0="$(patches)"
+C discard profiles/personal/links.txt >/dev/null; C discard profiles/work/links.txt >/dev/null
+[[ "$(patches)" == "$((n0 + 2))" ]] || fail "changes: patches of same-named files overwrote each other"
+echo "scratch" >"$D/c-scratch.txt"
+if C discard c-scratch.txt >/dev/null 2>&1; then fail "changes: discarded an untracked file"; fi
+C --dry-run discard README.md >/dev/null
+grep -q '^# edit' "$D/README.md" || fail "changes: dry-run discard reverted the file"
+C discard README.md >/dev/null
+grep -q '^# edit' "$D/README.md" && fail "changes: file not reverted"
+patch="$(compgen -G "$HOME/.local/state/dotfiles/discarded/*-README.md.patch")" || fail "changes: no patch saved"
+"${G[@]}" -C "$D" apply "$patch"
+grep -q '^# edit' "$D/README.md" || fail "changes: saved patch does not restore the edit"
+unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+
+echo "== apps: compare, keep and report missing apps (fake duti and mdfind, on the migrated copy)"
+cat >"$STUBS/duti" <<'EOF3'
+#!/usr/bin/env bash
+[[ "$1" == -x ]] || exit 0
+case "$2" in
+  yaml) printf '%s\n' "Visual Studio Code" /Applications/VSCode.app com.microsoft.VSCode ;;
+  md) printf '%s\n' GoLand /Applications/GoLand.app com.jetbrains.goland ;;
+  *) echo "Failed to get default application for extension '$2'" >&2; exit 1 ;;
+esac
+EOF3
+cat >"$STUBS/mdfind" <<'EOF3'
+#!/usr/bin/env bash
+case "$*" in
+  *com.microsoft.VSCode*) echo "/Applications/Visual Studio Code.app" ;;
+  *com.jetbrains.goland*) echo "/Applications/GoLand.app" ;;
+esac
+EOF3
+chmod +x "$STUBS/duti" "$STUBS/mdfind"
+A() { PATH="$STUBS:$PATH" DOTFILES_PATH="$D" "$D/bin/dot" apps "$@"; }
+grep -q $'^ok\tVS Code (text and code files)\tyaml\t' <<<"$(A --porcelain)" || fail "apps: matching extension not ok"
+grep -q $'^diff\tVS Code (text and code files)\tmd\tcom.microsoft.VSCode\tVisual Studio Code\tcom.jetbrains.goland\tGoLand\t' <<<"$(A --porcelain)" || fail "apps: different app not reported"
+grep -q $'^noapp\tLibreOffice.*\todt\torg.libreoffice.script\tnot installed\tnone\tnone\t' <<<"$(A --porcelain)" || fail "apps: missing app not reported"
+A --dry-run keep md >/dev/null
+grep -q '^duti -s com.microsoft.VSCode md all' "$D/mac/duti/default-app-extensions.sh" || fail "apps: keep --dry-run changed the file"
+A keep md odt >/dev/null
+grep -q '^duti -s com.jetbrains.goland md all' "$D/mac/duti/default-app-extensions.sh" || fail "apps: keep did not declare GoLand"
+grep -q '^duti -s org.libreoffice.script odt all' "$D/mac/duti/default-app-extensions.sh" || fail "apps: keep touched an extension with no current app"
+grep -q $'^ok\t.*\tmd\t' <<<"$(A --porcelain)" || fail "apps: md differs after keep"
+
 echo "OK"

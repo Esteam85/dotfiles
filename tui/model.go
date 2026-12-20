@@ -23,6 +23,9 @@ const (
 	screenDrift
 	screenBackups
 	screenMacos
+	screenCheat
+	screenChanges
+	screenApps
 )
 
 // What the profile picker is for.
@@ -96,6 +99,9 @@ type model struct {
 	drift     driftState
 	backups   backupsState
 	macos     macosState
+	cheat     cheatState
+	changes   changesState
+	apps      appsState
 	fixCursor int
 	after     afterRun // where to go when an interactive command returns
 
@@ -136,12 +142,15 @@ func newModel(eng Engine, flow string) *model {
 		{"🆙", "Actualizar", "git pull + paquetes, plugins, symlinks y extensiones", (*model).startUpdate},
 		{"🩺", "Doctor", "Revisa que todo esté en orden y lo arregla", (*model).startDoctor},
 		{"🧭", "Sincronizar", "Lo que instalaste a mano ↔ lo que dice el repo", (*model).openDrift},
+		{"📝", "Cambios del repo", "Lo que cambiaste en ~/.dotfiles: ver, commitear, descartar", (*model).openChanges},
 		{"🧳", "Migrar un Mac viejo", "Respalda, pasa a origin/main y limpia symlinks viejos", (*model).startMigrate},
 		{"👤", "Perfil", "Cambia entre personal / work", (*model).startProfile},
 		{"🔐", "Secretos", "Llaves SSH y ~/.*.local desde Bitwarden / 1Password", (*model).startSecrets},
 		{"🔗", "Re-enlazar symlinks", "dot link", (*model).startLink},
 		{"🍎", "Ajustes de macOS", "Teclado, Dock, trackpad…: el repo vs. este Mac", (*model).openMacos},
+		{"📂", "Apps por defecto", "Qué app abre cada extensión: el repo vs. este Mac", (*model).openApps},
 		{"🗂 ", "Respaldos", "Restaura o manda a la Papelera los *.backup y migraciones", (*model).openBackups},
+		{"📖", "Chuleta", "Tus alias, funciones y teclas, y qué hace cada una", (*model).openCheat},
 		{"🧹", "Desinstalar", "Quita los symlinks y restaura los backups", (*model).startUninstall},
 		{"🤖", "Abrir Claude en el repo", "dot ai", (*model).startAI},
 		{"👋", "Salir", "", func(*model) tea.Cmd { return tea.Quit }},
@@ -378,6 +387,31 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onMacos(msg)
 		return m, nil
 
+	case cheatMsg:
+		m.cheat.loading, m.cheat.list, m.cheat.err = false, msg.list, msg.err
+		return m, nil
+
+	case changesMsg:
+		s := &m.changes
+		s.loading, s.list, s.err = false, msg.list, msg.err
+		s.cursor = clamp(s.cursor, len(msg.list))
+		for p := range s.selected { // drop marks of files that are no longer changed
+			found := false
+			for _, c := range msg.list {
+				found = found || c.Path == p
+			}
+			if !found {
+				delete(s.selected, p)
+			}
+		}
+		return m, nil
+
+	case appsMsg:
+		s := &m.apps
+		s.loading, s.list, s.err = false, msg.list, msg.err
+		s.cursor = clamp(s.cursor, len(msg.list))
+		return m, nil
+
 	case backupsMsg:
 		m.backups.loading, m.backups.list, m.backups.err = false, msg.list, msg.err
 		m.backups.cursor = min(m.backups.cursor, max(len(msg.list)-1, 0))
@@ -505,6 +539,15 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 
 	case screenMacos:
 		return m.macosKey(key)
+
+	case screenCheat:
+		return m.cheatKey(k)
+
+	case screenChanges:
+		return m.changesKey(k)
+
+	case screenApps:
+		return m.appsKey(key)
 
 	case screenRun:
 		r := m.run

@@ -63,7 +63,7 @@ var settingHelp = map[string]string{
 	"KeyRepeat":                            "Qué tan rápido se repite una tecla al mantenerla pulsada. Se mide en pasos de 15 ms: menor = más rápido (1 es más rápido que lo que deja elegir el panel de Ajustes). Puede pedir cerrar sesión para notarse.",
 	"InitialKeyRepeat":                     "Cuánto esperas con la tecla pulsada antes de que empiece a repetirse. Pasos de 15 ms: 12 son 180 ms. Menor = empieza antes. Puede pedir cerrar sesión para notarse.",
 	"AppleKeyboardUIMode":                  "Acceso total con teclado: con 3, la tecla Tab mueve el foco por TODOS los controles (botones, listas, casillas) y no solo por los campos de texto.",
-	"com.apple.keyboard.fnState":           "Qué hacen F1–F12. Con false funcionan como teclas especiales (brillo, volumen…) y necesitas Fn para usarlas como F1–F12; con true es al revés. (Ojo: la descripción de la lista dice otra cosa.)",
+	"com.apple.keyboard.fnState":           "Qué hacen F1–F12. Con false funcionan como teclas especiales (brillo, volumen…) y necesitas Fn para usarlas como F1–F12; con true es al revés.",
 	"NSAutomaticSpellingCorrectionEnabled": "Corrección ortográfica automática al escribir. En false, macOS no te cambia las palabras por su cuenta (útil si escribes código o en dos idiomas).",
 	"Clicking":                             "Tocar el trackpad una vez cuenta como clic, sin tener que presionarlo. La fila «(Bluetooth)» es lo mismo para un Magic Trackpad externo.",
 	"TrackpadThreeFingerDrag":              "Mover ventanas y seleccionar texto arrastrando con tres dedos, sin mantener el clic pulsado. La fila «(Bluetooth)» es lo mismo para un Magic Trackpad externo.",

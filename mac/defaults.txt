@@ -6,7 +6,7 @@
 Keyboard | Fast key repeat               | NSGlobalDomain | KeyRepeat                              | int   | 1
 Keyboard | Short delay before repeat     | NSGlobalDomain | InitialKeyRepeat                       | int   | 12
 Keyboard | Tab moves between all controls| NSGlobalDomain | AppleKeyboardUIMode                    | int   | 3
-Keyboard | Fn changes the input language | NSGlobalDomain | com.apple.keyboard.fnState             | bool  | false
+Keyboard | F1-F12 are media keys (Fn: F-keys) | NSGlobalDomain | com.apple.keyboard.fnState             | bool  | false
 Keyboard | No autocorrect                | NSGlobalDomain | NSAutomaticSpellingCorrectionEnabled   | bool  | false
 
 Trackpad | Tap to click                  | com.apple.AppleMultitouchTrackpad                  | Clicking                | bool | true

@@ -1,4 +1,5 @@
 #!/bin/bash
+# VS Code (text and code files)
 duti -s com.microsoft.VSCode yaml all
 duti -s com.microsoft.VSCode txt all
 duti -s com.microsoft.VSCode csv all

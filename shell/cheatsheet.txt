@@ -1,0 +1,58 @@
+# Cheatsheet shown by `dot cheatsheet` and the TUI's Chuleta screen.
+# One per line: group | name | what it does | example (optional)
+# `dot cheatsheet --check` fails if an alias, function or key binding defined in
+# shell/*.sh or shell/*.zsh is missing here, so this list cannot drift.
+
+Carpetas e IDE | c.      | Abre la carpeta actual en VS Code                          | c.
+Carpetas e IDE | w.      | Abre la carpeta actual en WebStorm                         | w.
+Carpetas e IDE | g.      | Abre la carpeta actual en GoLand                           | g.
+Carpetas e IDE | i.      | Abre la carpeta actual en IntelliJ IDEA                    | i.
+Carpetas e IDE | p.      | Abre la carpeta actual en PyCharm                          | p.
+Carpetas e IDE | o.      | Abre la carpeta actual en el Finder                        | o.
+Carpetas e IDE | cdd     | Salta a tu carpeta de proyectos ($DEVELOPMENT_PATH)        | cdd
+Carpetas e IDE | s.      | Recarga el shell (exec zsh) después de cambiar la config   | s.
+Carpetas e IDE | zshrc   | Abre el .zshrc del repo en VS Code                         | zshrc
+
+Listados (eza) | ls      | Lista archivos y carpetas, seguro para usar con pipes      | ls
+Listados (eza) | ll      | Lista larga con ocultos, carpetas primero                  | ll
+Listados (eza) | ld      | Solo carpetas, en lista larga                              | ld
+Listados (eza) | lf      | Solo archivos, en lista larga                              | lf
+Listados (eza) | lh      | Solo los archivos ocultos (los que empiezan con punto)     | lh
+Listados (eza) | lt      | Lista larga ordenada por fecha de modificación             | lt
+Listados (eza) | lS      | Lista larga ordenada por tamaño                            | lS
+Listados (eza) | tree    | Árbol de carpetas de 2 niveles                             | tree
+
+Dotfiles | idf         | Atajo de dot install                                       | idf bundle
+Dotfiles | dfu         | Atajo de dot update: trae la última versión y la aplica    | dfu
+Dotfiles | dfd         | Atajo de dot doctor: revisa que todo esté en orden         | dfd
+Dotfiles | import_apps | Instala lo que dice el Brewfile (dot install bundle)       | import_apps
+Dotfiles | export_apps | Lista lo instalado con brew que el Brewfile no declara     | export_apps
+
+Claude | cl  | Abre Claude Code                                                     | cl
+Claude | clc | Retoma la última conversación de Claude Code en esta carpeta          | clc
+
+IA en la terminal | ask     | Respuesta corta en español, directo en la terminal             | ask "¿cómo libero el puerto 8080?"
+IA en la terminal | explain | Explica qué hace un comando y cada flag; avisa si es destructivo | explain tar -xzvf foo.tgz
+IA en la terminal | why     | Lee un error por pipe y explica qué pasó y cómo arreglarlo      | npm run build 2>&1 | why
+IA en la terminal | aic     | Escribe el mensaje de commit de lo que está en stage y lo abre en el editor para revisarlo | git add -p; aic
+IA en la terminal | Ctrl+G  | Convierte el texto en lenguaje natural de tu prompt en un comando | borra las imágenes docker sin usar  (Ctrl+G, revisa, Enter)
+
+Teclas | Ctrl+O | Elige una subcarpeta con fzf y entra a ella                         | Ctrl+O
+Teclas | Ctrl+R | Busca en el historial de comandos con fzf                            | Ctrl+R
+Teclas | Ctrl+T | Busca un archivo con fzf y pega su ruta                              | Ctrl+T
+Teclas | Alt+C  | Salta a una carpeta de abajo elegida con fzf                         | Alt+C
+
+Moverse rápido (zoxide) | z  | Salta a la carpeta más usada que coincida con el texto    | z dotfiles
+Moverse rápido (zoxide) | zi | Igual que z, pero eliges entre las coincidencias con fzf  | zi
+
+Oh My Zsh | gst    | git status                                                       | gst
+Oh My Zsh | gco    | git checkout                                                     | gco main
+Oh My Zsh | gaa    | git add --all                                                    | gaa
+Oh My Zsh | gcmsg  | git commit --message                                             | gcmsg "fix: …"
+Oh My Zsh | gp     | git push                                                         | gp
+Oh My Zsh | gl     | git pull                                                         | gl
+Oh My Zsh | ccat   | cat con colores según el tipo de archivo (cat se queda sin color) | ccat main.go
+Oh My Zsh | google  | Busca en Google desde la terminal (también: ddg)                 | google zsh plugins
+Oh My Zsh | ofd     | Abre la carpeta actual en el Finder (plugin macos)               | ofd
+Oh My Zsh | copy    | Copia archivos o carpetas "al portapapeles" para soltarlos luego con pasta | copy notas.txt
+Oh My Zsh | pasta   | Suelta aquí lo que copiaste con copy                              | pasta

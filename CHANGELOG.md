@@ -10,6 +10,21 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.5.0](https://github.com/Esteam85/dotfiles/compare/v1.4.0...HEAD) (2026-12-20)
+
+### Features
+
+* **tui:** explain the highlighted option in every menu
+([9bcec7c](https://github.com/Esteam85/dotfiles/commit/9bcec7c560e3e95b9ee61509d4b7665bbf537d9b))
+
+### Fixes
+
+* **tui:** run interactive commands on their own screen
+([4983fb5](https://github.com/Esteam85/dotfiles/commit/4983fb5a5f73e4dd3c5928e182c22a8d17b72ba2))
+* **secrets:** show optional *.local files as info in dot secrets status
+([b9dedbf](https://github.com/Esteam85/dotfiles/commit/b9dedbfb176a4bb0ceec6114b354c574bcc4c929))
+
 ## [v1.4.0](https://github.com/Esteam85/dotfiles/compare/v1.3.0...HEAD) (2026-12-06)
 
 ### Features

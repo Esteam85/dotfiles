@@ -58,7 +58,38 @@ func backupsHelp(kind string) string {
 	return "Copia de un archivo que dot reemplazó (al enlazar, bajar secretos o restaurar). Enter lo devuelve a su lugar; antes respalda lo que haya ahora."
 }
 
-const macosHelp = "≠ significa que este Mac difiere del repo (tu valor → el valor del repo). «a» aplica TODOS los valores del repo; «m» conserva el tuyo en el ajuste resaltado y lo declara en mac/defaults.txt; «M» lo hace con todos. ✓ = ya coincide."
+// What each mac/defaults.txt setting does, keyed by its `defaults` key.
+var settingHelp = map[string]string{
+	"KeyRepeat":                            "Qué tan rápido se repite una tecla al mantenerla pulsada. Se mide en pasos de 15 ms: menor = más rápido (1 es más rápido que lo que deja elegir el panel de Ajustes). Puede pedir cerrar sesión para notarse.",
+	"InitialKeyRepeat":                     "Cuánto esperas con la tecla pulsada antes de que empiece a repetirse. Pasos de 15 ms: 12 son 180 ms. Menor = empieza antes. Puede pedir cerrar sesión para notarse.",
+	"AppleKeyboardUIMode":                  "Acceso total con teclado: con 3, la tecla Tab mueve el foco por TODOS los controles (botones, listas, casillas) y no solo por los campos de texto.",
+	"com.apple.keyboard.fnState":           "Qué hacen F1–F12. Con false funcionan como teclas especiales (brillo, volumen…) y necesitas Fn para usarlas como F1–F12; con true es al revés.",
+	"NSAutomaticSpellingCorrectionEnabled": "Corrección ortográfica automática al escribir. En false, macOS no te cambia las palabras por su cuenta (útil si escribes código o en dos idiomas).",
+	"Clicking":                             "Tocar el trackpad una vez cuenta como clic, sin tener que presionarlo. La fila «(Bluetooth)» es lo mismo para un Magic Trackpad externo.",
+	"TrackpadThreeFingerDrag":              "Mover ventanas y seleccionar texto arrastrando con tres dedos, sin mantener el clic pulsado. La fila «(Bluetooth)» es lo mismo para un Magic Trackpad externo.",
+	"autohide":                             "El Dock se esconde y solo aparece cuando llevas el mouse al borde de la pantalla. Libera espacio.",
+	"autohide-time-modifier":               "Duración de la animación al esconder o mostrar el Dock, en segundos. 0.1 es casi instantánea (lo normal es medio segundo).",
+	"autohide-delay":                       "Espera antes de que el Dock aparezca al acercar el mouse al borde, en segundos. 0 = aparece al instante (lo normal es medio segundo).",
+	"autohide-fullscreen-delayed":          "En apps a pantalla completa, false hace que el Dock aparezca sin esa espera extra.",
+	"tilesize":                             "Tamaño de los iconos del Dock en píxeles (lo normal es 48; el máximo es 128).",
+	"AppleShowAllFiles":                    "Muestra los archivos ocultos (los que empiezan con punto, como .zshrc) en el Finder. Se puede alternar con Cmd+Shift+. cuando quieras.",
+	"NSStatusItemSelectionPadding":         "Espacio de relleno alrededor de cada icono de la barra de menú, en píxeles (lo normal es 16). Menor = iconos más juntos; caben más, útil con el notch. Puede pedir cerrar sesión.",
+	"NSStatusItemSpacing":                  "Separación entre los iconos de la barra de menú, en píxeles (lo normal es 16). Menor = iconos más juntos. Puede pedir cerrar sesión.",
+}
+
+// settingPanel is the help for the highlighted macOS setting: what it does and
+// what each key would do to it.
+func settingPanel(it Setting) string {
+	text := settingHelp[it.Key]
+	if text == "" {
+		text = "Ajuste de mac/defaults.txt (clave " + it.Key + ")."
+	}
+	if it.OK {
+		return text + "\nYa coincide con el repo (" + it.Want + ")."
+	}
+	return text + "\nEste Mac: " + it.Current + " · repo: " + it.Want +
+		". «a» aplica el del repo (todos los ajustes distintos) · «m» conserva el tuyo y lo declara en mac/defaults.txt."
+}
 
 // helpBox renders an explanation panel under `body`. It hides itself when it
 // would not fit, so the menu above never scrolls off screen.

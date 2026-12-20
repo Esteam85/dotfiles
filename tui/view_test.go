@@ -190,3 +190,24 @@ func TestEveryOptionHasHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestEverySettingHasHelp(t *testing.T) {
+	data, err := os.ReadFile("../mac/defaults.txt")
+	if err != nil {
+		t.Skip("mac/defaults.txt not found")
+	}
+	n := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		f := strings.Split(line, "|")
+		if len(f) != 6 || strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		n++
+		if key := strings.TrimSpace(f[3]); settingHelp[key] == "" {
+			t.Errorf("setting %q has no help text", key)
+		}
+	}
+	if n == 0 {
+		t.Fatal("no settings parsed")
+	}
+}

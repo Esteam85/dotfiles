@@ -205,6 +205,7 @@ func (m *model) viewDrift() string {
 		return withHelp(b.String(), "s / p / l elegir · esc cancelar")
 	}
 	b.WriteString(m.viewFlash())
+	b.WriteString(m.helpBox2(b.String(), driftHelp, driftKeys))
 	keys := "espacio marcar · a todos · enter declarar en el repo · r recargar · esc volver"
 	if len(d.missing) > 0 {
 		keys = "espacio marcar · a todos · enter declarar · i instalar lo que falta · r recargar · esc volver"

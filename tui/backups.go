@@ -156,5 +156,6 @@ func (m *model) viewBackups() string {
 		return withHelp(b.String(), "y sí · cualquier otra tecla cancela")
 	}
 	b.WriteString(m.viewFlash())
+	b.WriteString(m.helpBox(b.String(), backupsHelp(s.list[s.cursor].Kind)))
 	return withHelp(b.String(), "enter restaurar · t mandar los de +30 días a la Papelera · r recargar · esc volver")
 }

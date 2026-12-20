@@ -141,7 +141,8 @@ func (m *model) viewHome() string {
 		b.WriteByte('\n')
 	}
 	b.WriteString(m.viewFlash())
-	return withHelp(b.String(), "↑/↓ mover · enter elegir · 1-9 atajo · d dry-run · s refrescar · q salir")
+	b.WriteString(m.helpBox(b.String(), menuHelp[m.menu[m.cursor].title]))
+	return withHelp(b.String(), "↑/↓ mover · enter elegir · 1-9 atajo · d dry-run (vista previa) · s refrescar · q salir")
 }
 
 func (m *model) viewSteps() string {
@@ -176,7 +177,8 @@ func (m *model) viewSteps() string {
 		b.WriteString(sWarn.Render("  · dry-run: no cambia nada"))
 	}
 	b.WriteString(m.viewFlash())
-	return withHelp(b.String(), "espacio marcar · a todos/ninguno · d dry-run · enter instalar · esc volver")
+	b.WriteString(m.helpBox(b.String(), stepHelp[m.steps[m.stepCursor]]))
+	return withHelp(b.String(), "espacio marcar · a todos/ninguno · d dry-run (no cambia nada) · enter instalar · esc volver")
 }
 
 func (m *model) viewProfile() string {
@@ -202,6 +204,7 @@ func (m *model) viewProfile() string {
 			b.WriteString("  " + p + cur + "  " + sDim.Render(desc[p]) + "\n")
 		}
 	}
+	b.WriteString(m.helpBox(b.String(), profileHelp[m.profiles()[m.profCursor]]))
 	return withHelp(b.String(), "enter elegir · esc volver")
 }
 

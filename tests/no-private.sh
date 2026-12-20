@@ -7,7 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ALLOWED_EMAILS='contacto@econtreras\.net|noreply@anthropic\.com|your\.email@company\.com'
 files=()
 while IFS= read -r f; do [[ -f "$f" && ! -L "$f" ]] && files+=("$f"); done < <(
-  git ls-files | grep -v -e '^mac/oh-my-zsh/' -e '^mac/Rocket/' -e '^tests/no-private.sh$')
+  git ls-files | grep -v -e '^mac/oh-my-zsh/' -e '^tests/no-private.sh$')
 bad=0
 
 if hits=$(grep -nE '/Users/[A-Za-z0-9._-]+' "${files[@]}" 2>/dev/null); then

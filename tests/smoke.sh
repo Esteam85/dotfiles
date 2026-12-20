@@ -335,24 +335,30 @@ grep -q $'^ok\t.*\tmd\t' <<<"$(A --porcelain)" || fail "apps: md differs after k
 
 echo "== retired links: become real files, wait for a running app, keep the data"
 RET="$HOME/Library/Application Support/Rocket/rocket.db"
-mkdir -p "$(dirname "$RET")"; rm -f "$RET"; ln -s "$REPO/mac/Rocket/rocket.db" "$RET"
+SRC="$D/mac/Rocket/rocket.db"
+mkdir -p "$(dirname "$RET")" "$(dirname "$SRC")"; rm -f "$RET"
+echo "live data" >"$SRC"; ln -s "$SRC" "$RET"
 cat >"$STUBS/pgrep" <<'EOF4'
 #!/usr/bin/env bash
 exit "${FAKE_PGREP:-1}"
 EOF4
 chmod +x "$STUBS/pgrep"
-RL() { PATH="$STUBS:$PATH" dot "$@"; }
+RL() { PATH="$STUBS:$PATH" DOTFILES_PATH="$D" "$D/bin/dot" "$@"; }
 FAKE_PGREP=0 RL link >/dev/null 2>&1
 [[ -L "$RET" ]] || fail "retired: the link was replaced while the app was open"
 RL --dry-run link >/dev/null 2>&1
 [[ -L "$RET" ]] || fail "retired: dry-run replaced the link"
 FAKE_PGREP=1 RL link >/dev/null 2>&1
 [[ -f "$RET" && ! -L "$RET" ]] || fail "retired: not a real file after dot link"
-cmp -s "$RET" "$REPO/mac/Rocket/rocket.db" || fail "retired: the copy differs from the original"
-[[ -f "$REPO/mac/Rocket/rocket.db" ]] || fail "retired: the repo file was touched"
+cmp -s "$RET" "$SRC" || fail "retired: the copy differs from the original"
+[[ -f "$SRC" ]] || fail "retired: the repo file was touched"
 echo "app data" >"$RET"
 FAKE_PGREP=1 RL link >/dev/null 2>&1
 grep -q "app data" "$RET" || fail "retired: a second dot link overwrote the app's own file"
+# a Mac whose repo file is already gone (pulled after it was removed): the dangling link is cleaned
+rm -f "$RET"; ln -s "$SRC" "$RET"; rm -f "$SRC"
+FAKE_PGREP=1 RL link >/dev/null 2>&1
+[[ ! -e "$RET" && ! -L "$RET" ]] || fail "retired: dangling link not removed"
 ! grep -q 'Rocket' "$REPO/symlinks/links.txt" || fail "retired: still in links.txt"
 
 echo "OK"

@@ -2,3 +2,6 @@
 /.idea
 # Personal Claude Code overrides for this repo
 /.claude/settings.local.json
+
+# Rocket's database is the app's own file now (see symlinks/retired.txt), never the repo's
+/mac/Rocket/

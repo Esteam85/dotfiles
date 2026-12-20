@@ -230,16 +230,23 @@ func (m *model) startSecrets() tea.Cmd {
 	script := `"$0" secrets
 printf '\n[t] traer del gestor · [s] subir los de este Mac · Enter volver: '
 read -r a
-case "$a" in t | T) "$0" secrets pull ;; s | S) "$0" secrets push ;; *) exit 0 ;; esac
-printf '\n↩  Enter para volver a dot… '
-read -r _`
-	return tea.ExecProcess(exec.Command("sh", "-c", script, m.eng.dot()), func(error) tea.Msg { return reloadMsg{} })
+back() { printf '\n↩  Enter para volver a dot… '; read -r _; }
+case "$a" in t | T) "$0" secrets pull; back ;; s | S) "$0" secrets push; back ;; esac`
+	return tea.ExecProcess(exec.Command("sh", "-c", ownScreen(script), m.eng.dot()), func(error) tea.Msg { return reloadMsg{} })
+}
+
+// ownScreen wraps a shell script so it runs on its own alternate screen.
+// Bubble Tea leaves its alt screen before running a command, so without this
+// the command's output stays in the terminal's normal buffer and shows up
+// again when the TUI quits.
+func ownScreen(script string) string {
+	return "printf '\\033[?1049h\\033[2J\\033[H'\n" + script + "\nprintf '\\033[?1049l'"
 }
 
 // runInteractive runs `dot args...` in the normal terminal and waits for Enter.
 func (m *model) runInteractive(args ...string) tea.Cmd {
 	script := `"$0" "$@"; printf '\n↩  Enter para volver a dot… '; read -r _`
-	c := exec.Command("sh", append([]string{"-c", script, m.eng.dot()}, args...)...)
+	c := exec.Command("sh", append([]string{"-c", ownScreen(script), m.eng.dot()}, args...)...)
 	return tea.ExecProcess(c, func(error) tea.Msg { return reloadMsg{} })
 }
 
@@ -534,7 +541,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 			}
 		case "a":
 			if r.done && r.spec.Doctor {
-				c := exec.Command("sh", "-c", `"$0" doctor --ai; printf '\n↩  Enter para volver a dot… '; read _`, m.eng.dot())
+				c := exec.Command("sh", "-c", ownScreen(`"$0" doctor --ai; printf '\n↩  Enter para volver a dot… '; read _`), m.eng.dot())
 				return tea.ExecProcess(c, func(error) tea.Msg { return nil })
 			}
 		case "m":

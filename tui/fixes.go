@@ -41,7 +41,7 @@ func (m *model) applyFix(f Fix) tea.Cmd {
 	// Non-dot remedies (gh auth login, chsh) are interactive by nature.
 	m.after = afterDoctor
 	script := `printf '$ %s\n' "$0"; sh -c "$0"; printf '\n↩  Enter para volver a dot… '; read -r _`
-	return tea.ExecProcess(exec.Command("sh", "-c", script, f.Command), func(error) tea.Msg { return reloadMsg{} })
+	return tea.ExecProcess(exec.Command("sh", "-c", ownScreen(script), f.Command), func(error) tea.Msg { return reloadMsg{} })
 }
 
 // What to show after a run (or an interactive command) finishes.

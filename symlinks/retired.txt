@@ -1,0 +1,8 @@
+# Links this repo used to manage and no longer does. `dot link` turns each one that
+# is still our symlink into a real copy of the file, so the app keeps its data and
+# the repo file stops changing. Never just delete a line from links.txt: Macs that
+# still have the symlink would keep it. Remove an entry here once every Mac has run
+# `dot update`, and only then `git rm` the repo file.
+#
+# repo path -> destination | process that must be closed first (optional)
+mac/Rocket/rocket.db -> $HOME/Library/Application Support/Rocket/rocket.db | Rocket

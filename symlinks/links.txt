@@ -11,6 +11,5 @@ git/ignore                        -> $HOME/.config/git/ignore
 profiles/$PROFILE/gitconfig       -> $HOME/.config/dotfiles/profile.gitconfig
 mac/iterm2/.hushlogin             -> $HOME/.hushlogin
 mac/aerospace/.aerospace.toml     -> $HOME/.aerospace.toml
-mac/Rocket/rocket.db              -> $HOME/Library/Application Support/Rocket/rocket.db
 ides/vscode/settings.json         -> $HOME/Library/Application Support/Code/User/settings.json
 claude/CLAUDE.md                  -> $HOME/.claude/CLAUDE.md

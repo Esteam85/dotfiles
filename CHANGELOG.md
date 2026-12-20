@@ -13,6 +13,22 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.7.0](https://github.com/Esteam85/dotfiles/compare/v1.6.1...HEAD) (2026-12-20)
+
+### Features
+
+* **tui:** add Chuleta, Cambios del repo and Apps por defecto screens
+([96b681d](https://github.com/Esteam85/dotfiles/commit/96b681d242a807f19c87d2fbee2fcafefcdc05d5))
+* **cli:** add dot cheatsheet, dot changes and dot apps
+([2b1e25e](https://github.com/Esteam85/dotfiles/commit/2b1e25e87e0ca5ffa1e626cc9202d7550186da1c))
+
+### Fixes
+
+* **changes:** handle renames, refuse impossible discards and guard live
+binaries
+([89d594a](https://github.com/Esteam85/dotfiles/commit/89d594a10b0369c260b59f44c47ec11019ca9a13))
+
 ## [v1.6.1](https://github.com/Esteam85/dotfiles/compare/v1.6.0...HEAD) (2026-12-20)
 
 ### Fixes

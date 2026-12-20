@@ -214,13 +214,22 @@ func TestEverySettingHasHelp(t *testing.T) {
 
 // With long lists the info panel must still fit: the list shrinks, not the panel.
 func TestHelpPanelFitsLongLists(t *testing.T) {
-	var settings, backups, extras strings.Builder
+	var settings, backups, extras, apps, changes, cheats strings.Builder
 	for i := 0; i < 17; i++ {
 		settings.WriteString("diff\tGroup" + string(rune('A'+i/4)) + "\tSetting\t1\t2\tKeyRepeat\t1\n")
 	}
 	for i := 0; i < 30; i++ {
 		backups.WriteString("file\t20261205150909\t/h/.f" + string(rune('a'+i%26)) + ".backup.20261205150909\t/h/.f\n")
 		extras.WriteString("extra brew pkg" + string(rune('a'+i%26)) + "\n")
+	}
+	for i := 0; i < 55; i++ {
+		apps.WriteString("diff\tGroup" + string(rune('A'+i/9)) + "\text" + string(rune('a'+i%26)) + "\tcom.x\tX\tcom.y\tY\t1\n")
+	}
+	for i := 0; i < 25; i++ {
+		changes.WriteString("M\tdir/file" + string(rune('a'+i%26)) + ".txt\t0\t3\t1\t\n")
+	}
+	for i := 0; i < 46; i++ {
+		cheats.WriteString("Group" + string(rune('A'+i/8)) + "\tname" + string(rune('a'+i%26)) + "\tdoes a thing\tex\n")
 	}
 	for _, h := range []int{32, 36, 44} {
 		m := newModel(Engine{Path: "/nonexistent"}, "")
@@ -231,10 +240,19 @@ func TestHelpPanelFitsLongLists(t *testing.T) {
 		m.Update(backupsMsg{list: parseBackups(backups.String())})
 		m.openDrift()
 		m.Update(driftMsg{items: parseDrift(extras.String())})
+		m.openApps()
+		m.Update(appsMsg{list: parseApps(apps.String())})
+		m.openChanges()
+		m.Update(changesMsg{list: parseChanges(changes.String())})
+		m.openCheat()
+		m.Update(cheatMsg{list: parseCheat(cheats.String())})
 		for name, open := range map[string]func(){
 			"macos":   func() { m.screen = screenMacos },
 			"backups": func() { m.screen = screenBackups },
 			"drift":   func() { m.screen = screenDrift },
+			"apps":    func() { m.screen = screenApps },
+			"changes": func() { m.screen = screenChanges },
+			"cheat":   func() { m.screen = screenCheat },
 		} {
 			open()
 			v := m.View()
@@ -245,5 +263,140 @@ func TestHelpPanelFitsLongLists(t *testing.T) {
 				t.Errorf("%s at height %d: view has %d lines", name, h, lines)
 			}
 		}
+	}
+}
+
+func TestParseNewSections(t *testing.T) {
+	c := parseCheat("Dotfiles\tdfu\tAtajo de dot update\tdfu\nIA\twhy\tExplica un error\tnpm run build 2>&1 | why\nTeclas\tCtrl+O\tElige carpeta\t\n")
+	if len(c) != 3 || c[1].Example != "npm run build 2>&1 | why" || c[2].Example != "" {
+		t.Fatalf("cheat: %+v", c)
+	}
+	ch := parseChanges("M\tbin/dot\t0\t3\t1\t\n?\tnew.txt\t0\t5\t0\t\nM\tmac/Rocket/rocket.db\t1\t-\t-\t~/Library/Rocket/rocket.db\n")
+	if len(ch) != 3 || !ch[2].Binary() || !ch[2].Staged || ch[2].Linked == "" || ch[0].Binary() {
+		t.Fatalf("changes: %+v", ch)
+	}
+	a := parseApps("diff\tVS Code\tmd\tcom.microsoft.VSCode\tVisual Studio Code\tcom.jetbrains.goland\tGoLand\t6\nnoapp\tLO\todt\torg.x\tnot installed\tcom.apple.TextEdit\tTextEdit\t9\nok\tLO\todm\tx\tX\tx\tX\t10\n")
+	if len(a) != 3 || a[1].State != "noapp" {
+		t.Fatalf("apps: %+v", a)
+	}
+}
+
+func TestCheatFilter(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent"}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 44})
+	m.openCheat()
+	m.Update(cheatMsg{list: parseCheat("A\tgst\tgit status\tgst\nA\tll\tlista larga\tll\nB\tdfu\tactualiza dotfiles\t\n")})
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	for _, r := range "dotf" { // typed text goes to the filter: q or j must not navigate or quit
+		m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if v := m.cheat.visible(); len(v) != 1 || v[0].Name != "dfu" {
+		t.Fatalf("filter: %+v", v)
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.key(tea.KeyMsg{Type: tea.KeyEsc}) // first esc clears the filter, second leaves
+	if m.screen != screenCheat || len(m.cheat.visible()) != 3 {
+		t.Fatalf("esc should only clear the filter: screen=%v", m.screen)
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenHome {
+		t.Fatalf("second esc should go home")
+	}
+}
+
+func TestChangesScreen(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 44})
+	m.openChanges()
+	m.Update(changesMsg{list: parseChanges("M\tbin/dot\t0\t3\t1\t\n?\tnew.txt\t0\t5\t0\t\nM\tmac/Rocket/rocket.db\t0\t-\t-\t~/Library/Rocket/rocket.db\n")})
+	show(t, "changes", m.View())
+
+	// enter with nothing ticked commits the highlighted file; esc leaves no tick behind
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if !m.changes.asking || len(m.changes.chosen()) != 1 {
+		t.Fatalf("enter should ask for a message for the highlighted file")
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.changes.asking || len(m.changes.chosen()) != 0 {
+		t.Fatalf("cancel should untick what enter ticked: %+v", m.changes.chosen())
+	}
+
+	// an empty message is refused; typed text reaches the commit args
+	m.key(tea.KeyMsg{Type: tea.KeySpace})
+	m.key(tea.KeyMsg{Type: tea.KeyDown})
+	m.key(tea.KeyMsg{Type: tea.KeySpace})
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.run != nil || m.flash == "" {
+		t.Fatalf("empty message must not run anything")
+	}
+	for _, r := range "fix: x" {
+		m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.run == nil || strings.Join(m.run.spec.Args, "|") != "changes|commit|-m|fix: x|--|bin/dot|new.txt" || m.run.spec.After != afterChanges {
+		t.Fatalf("commit run: %+v", m.run)
+	}
+	m.run.cancel()
+
+	// discard: refused for new files, confirmed with y otherwise
+	m.openChanges()
+	m.Update(changesMsg{list: parseChanges("?\tnew.txt\t0\t5\t0\t\nM\tbin/dot\t0\t3\t1\t\n")})
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	if m.changes.confirm || m.flash == "" {
+		t.Fatalf("a new file cannot be reverted")
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyDown})
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	show(t, "changes-confirm", m.View())
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	if m.run == nil || strings.Join(m.run.spec.Args, " ") != "changes discard bin/dot" {
+		t.Fatalf("discard run: %+v", m.run)
+	}
+	m.run.cancel()
+}
+
+func TestAppsScreen(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 44})
+	m.openApps()
+	m.Update(appsMsg{list: parseApps("ok\tVS Code\tyaml\tcom.microsoft.VSCode\tVisual Studio Code\tcom.microsoft.VSCode\tVisual Studio Code\t3\n" +
+		"diff\tVS Code\tmd\tcom.microsoft.VSCode\tVisual Studio Code\tcom.jetbrains.goland\tGoLand\t6\n" +
+		"noapp\tLO\todt\torg.libreoffice.script\tnot installed\tcom.apple.TextEdit\tTextEdit\t9\n")})
+	if m.apps.diffs() != 2 || m.apps.applicable() != 1 {
+		t.Fatalf("counts: %d %d", m.apps.diffs(), m.apps.applicable())
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyDown})
+	show(t, "apps", m.View())
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	if m.run == nil || strings.Join(m.run.spec.Args, " ") != "apps keep md" || m.run.spec.After != afterApps {
+		t.Fatalf("keep run: %+v", m.run)
+	}
+	m.run.cancel()
+	m.run = nil
+	m.openApps()
+	m.Update(appsMsg{list: parseApps("noapp\tLO\todt\torg.x\tnot installed\tcom.apple.TextEdit\tTextEdit\t9\n")})
+	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	if m.run != nil || m.flash == "" {
+		t.Fatalf("with every app missing there is nothing to apply")
+	}
+}
+
+func TestEveryExtensionHasHelp(t *testing.T) {
+	data, err := os.ReadFile("../mac/duti/default-app-extensions.sh")
+	if err != nil {
+		t.Skip("duti script not found")
+	}
+	n := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) >= 4 && f[0] == "duti" && f[1] == "-s" {
+			n++
+			if extHelp[f[3]] == "" {
+				t.Errorf("extension %q has no help text", f[3])
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no extensions parsed")
 	}
 }

@@ -53,6 +53,8 @@ const (
 	afterDrift
 	afterBackups
 	afterMacos
+	afterChanges
+	afterApps
 )
 
 func (m *model) goAfter(a afterRun) tea.Cmd {
@@ -66,6 +68,10 @@ func (m *model) goAfter(a afterRun) tea.Cmd {
 		return m.openBackups()
 	case afterMacos:
 		return m.openMacos()
+	case afterChanges:
+		return m.openChanges()
+	case afterApps:
+		return m.openApps()
 	default:
 		m.screen = screenHome
 		return nil

@@ -169,3 +169,24 @@ func TestMacosScreen(t *testing.T) {
 	}
 	m.run.cancel()
 }
+
+func TestEveryOptionHasHelp(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent"}, "")
+	for _, it := range m.menu {
+		if menuHelp[it.title] == "" {
+			t.Errorf("menu %q has no help text", it.title)
+		}
+	}
+	m.status = parseStatus([]byte("profile_saved=1\n"))
+	m.startInstall()
+	for _, s := range m.steps {
+		if stepHelp[s] == "" {
+			t.Errorf("step %q has no help text", s)
+		}
+	}
+	for _, p := range m.profiles() {
+		if profileHelp[p] == "" {
+			t.Errorf("profile %q has no help text", p)
+		}
+	}
+}

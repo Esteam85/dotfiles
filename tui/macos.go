@@ -173,5 +173,6 @@ func (m *model) viewMacos() string {
 		b.WriteString(sOK.Render(fmt.Sprintf("✓ Los %d ajustes coinciden con el repo.", len(s.list))) + "\n")
 	}
 	b.WriteString(m.viewFlash())
+	b.WriteString(m.helpBox(b.String(), macosHelp))
 	return withHelp(b.String(), "a aplicar los del repo · m mantener el mío · M mantener todos los míos · r recargar · esc volver")
 }

@@ -157,7 +157,7 @@ func (m *model) viewMacos() string {
 			at = i
 		}
 	}
-	maxRows := max(m.h-18, 6)
+	maxRows := max(m.h-18-m.helpHeight(settingPanel(s.list[s.cursor])), 4)
 	start := max(0, min(at-maxRows/2, len(rows)-maxRows))
 	for i := start; i < len(rows) && i < start+maxRows; i++ {
 		if rows[i].cursor {

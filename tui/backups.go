@@ -129,7 +129,7 @@ func (m *model) viewBackups() string {
 		b.WriteString(sOK.Render("✓ No hay respaldos."))
 		return withHelp(b.String(), "esc volver")
 	}
-	maxRows := max(m.h-20, 5)
+	maxRows := max(m.h-20-m.helpHeight(backupsHelp(s.list[s.cursor].Kind)), 4)
 	start := max(0, min(s.cursor-maxRows/2, len(s.list)-maxRows))
 	for i := start; i < len(s.list) && i < start+maxRows; i++ {
 		it := s.list[i]

@@ -12,6 +12,14 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.6.1](https://github.com/Esteam85/dotfiles/compare/v1.6.0...HEAD) (2026-12-20)
+
+### Fixes
+
+* **tui:** keep room for the info panel on long lists
+([dd3d121](https://github.com/Esteam85/dotfiles/commit/dd3d12185a63513812c999af2195c32d79910b7d))
+
 ## [v1.6.0](https://github.com/Esteam85/dotfiles/compare/v1.5.0...HEAD) (2026-12-20)
 
 ### Features

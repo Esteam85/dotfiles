@@ -16,30 +16,33 @@ apps_entries() {
   ' "$APPS_SCRIPT"
 }
 
-_APPS_NAMES=""
 # Name of the installed app with this bundle id (empty if it is not installed).
 _app_name() {
-  local id="$1" hit path
-  hit="$(printf '%s' "$_APPS_NAMES" | awk -F'\t' -v i="$id" '$1 == i { print "1\t" $2; exit }')"
-  if [[ -z "$hit" ]]; then
-    path="$(mdfind "kMDItemCFBundleIdentifier == '$id'" 2>/dev/null | head -1)"
-    path="${path##*/}"
-    _APPS_NAMES+="$id"$'\t'"${path%.app}"$'\n'
-    printf '%s\n' "${path%.app}"
-  else
-    printf '%s\n' "${hit#*$'\t'}"
-  fi
+  local path
+  path="$(mdfind "kMDItemCFBundleIdentifier == '$1'" 2>/dev/null | head -1)"
+  path="${path##*/}"
+  printf '%s\n' "${path%.app}"
+}
+
+# Prints "bundle id<TAB>name" once per distinct bundle id of the script. This
+# runs in the parent shell on purpose: a cache filled inside $(...) is lost.
+_app_names_table() {
+  local id
+  while IFS= read -r id; do
+    printf '%s\t%s\n' "$id" "$(_app_name "$id")"
+  done < <(apps_entries | cut -f4 | sort -u)
 }
 
 # Prints "<ok|diff|noapp><TAB>group<TAB>ext<TAB>want id<TAB>want name<TAB>current id<TAB>current name<TAB>line".
 # noapp: the repo's app is not installed here, so it cannot be applied yet.
 apps_list() {
-  local line group ext want x cur_name cur_id want_name state
+  local line group ext want x cur_name cur_id want_name state names
+  names="$(_app_names_table)"
   while IFS=$'\t' read -r line group ext want; do
     x="$(duti -x "$ext" 2>/dev/null </dev/null || true)"
     cur_name="$(sed -n 1p <<<"$x")"
     cur_id="$(sed -n 3p <<<"$x")"
-    want_name="$(_app_name "$want")"
+    want_name="$(awk -F'\t' -v i="$want" '$1 == i { print $2 }' <<<"$names")"
     if [[ "$cur_id" == "$want" ]]; then
       state="ok"
     elif [[ -z "$want_name" ]]; then

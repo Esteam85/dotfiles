@@ -105,7 +105,6 @@
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true
   },
-  "theme": "dark-daltonized",
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "high"
@@ -113,5 +112,46 @@
     "claude-sonnet-5-5": {
       "effortLevel": "high"
     }
+  },
+  "theme": "dark-daltonized",
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true,
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Bash(shellcheck:*) in ~/.dotfiles",
+      "Bash(gofmt:*) in ~/.dotfiles/tui",
+      "Bash(convco check:*) in ~/.dotfiles"
+    ],
+    "soft_deny": [
+      "$defaults"
+    ],
+    "environment": [
+      "### Org-wide",
+      "**Organization**: None configured",
+      "**Cloud provider(s)**: None configured",
+      "**Repository visibility**: PUBLIC — github.com/Esteam85/dotfiles (confirmed via gh). Any push or commit here is publishing; no company-specific content, secrets, or work-only material belongs in this repo (the repo's own CLAUDE.md states this explicitly).",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: Bitwarden (personal profile) / 1Password (work profile), referenced only by generic vault item names in profiles/*/secrets.txt — no secret values in the repo",
+      "**Default / protected branches**: Default branch is `main`; no rulesets or protected branches listed via gh for Esteam85/dotfiles",
+      "**CI/CD deploy targets**: None configured",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine (macOS, Apple Silicon) with open internet",
+      "**Source control**: The trusted repo (github.com/Esteam85/dotfiles) and its remote only — no additional orgs configured",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: None configured",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: lib/secrets.sh, profiles/personal/secrets.txt, profiles/work/secrets.txt — these list only generic vault item names (per repo's own CLAUDE.md: \"Secrets never go in the repo\"); treat any actual secret values, work emails/keys, or private org names as sensitive and never commit them to this public repo",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development — specifically maintaining personal macOS dotfiles (shell, git, Homebrew, macOS settings, Docker/Colima, this repo's own Go-based TUI)",
+      "**Trusted repo**: ~/.dotfiles (github.com/Esteam85/dotfiles) — PUBLIC; only this repo's own work belongs here, never company-specific content, work credentials, or material ported from other checkouts",
+      "**Org-specific CLIs**: None configured — routine `dot` (bin/dot) subcommands (doctor, update, link, status, profile, backups, drift, check, release) are this repo's own CLI, not an org tool",
+      "Routine under this repo's own working tree (~/.dotfiles) only — other repos under ~/Development are separate and out of scope per \"just this project\""
+    ]
   }
 }

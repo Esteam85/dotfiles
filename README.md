@@ -146,7 +146,7 @@ compila con Go si lo tienes, o baja el binario de la release.
 | `dot backups [restore <path>\|clean]` | Lista, restaura o manda a la Papelera los respaldos |
 | `dot macos [keep <key>\|--all]` | Ajustes de macOS (teclado, Dock, trackpad…) que difieren de `mac/defaults.txt`; `keep` declara los tuyos, `dot install macos` aplica los del repo |
 | `dot cheatsheet [--check]` | Tus alias, funciones y teclas con qué hace cada una (`shell/cheatsheet.txt`); `--check` falla si defines uno y no lo documentas |
-| `dot changes [diff <path>\|commit -m "msg" <path>…\|discard <path>]` | Cambios sin commitear del repo: ver, commitear solo lo que eliges, o revertir un archivo guardando antes su parche |
+| `dot changes [diff <path>\|commit -m "msg" <path>…\|discard <path>]` | Cambios sin commitear del repo: ver, commitear solo lo que eliges, o revertir un archivo guardando antes su parche (un binario que una app reescribe sola, como `rocket.db`, pide `--force`; la TUI nunca lo toca) |
 | `dot apps [keep <ext>\|--all]` | Qué app abre cada extensión y cuáles difieren de `mac/duti/`; `keep` declara las tuyas, `dot install apps` aplica las del repo |
 | `dot drift [add …]` | Qué instalaste a mano que no está en el repo (y al revés); `add` lo declara |
 | `dot uninstall` | Quita los symlinks y restaura los backups (el repo, los paquetes y tus `*.local` quedan) |

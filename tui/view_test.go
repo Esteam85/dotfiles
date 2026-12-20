@@ -226,7 +226,7 @@ func TestHelpPanelFitsLongLists(t *testing.T) {
 		apps.WriteString("diff\tGroup" + string(rune('A'+i/9)) + "\text" + string(rune('a'+i%26)) + "\tcom.x\tX\tcom.y\tY\t1\n")
 	}
 	for i := 0; i < 25; i++ {
-		changes.WriteString("M\tdir/file" + string(rune('a'+i%26)) + ".txt\t0\t3\t1\t\n")
+		changes.WriteString("M\tdir/file" + string(rune('a'+i%26)) + ".txt\t0\t3\t1\t\t\n")
 	}
 	for i := 0; i < 46; i++ {
 		cheats.WriteString("Group" + string(rune('A'+i/8)) + "\tname" + string(rune('a'+i%26)) + "\tdoes a thing\tex\n")
@@ -271,8 +271,8 @@ func TestParseNewSections(t *testing.T) {
 	if len(c) != 3 || c[1].Example != "npm run build 2>&1 | why" || c[2].Example != "" {
 		t.Fatalf("cheat: %+v", c)
 	}
-	ch := parseChanges("M\tbin/dot\t0\t3\t1\t\n?\tnew.txt\t0\t5\t0\t\nM\tmac/Rocket/rocket.db\t1\t-\t-\t~/Library/Rocket/rocket.db\n")
-	if len(ch) != 3 || !ch[2].Binary() || !ch[2].Staged || ch[2].Linked == "" || ch[0].Binary() {
+	ch := parseChanges("M\tbin/dot\t0\t3\t1\t\t\n?\tnew.txt\t0\t5\t0\t\t\nM\tmac/Rocket/rocket.db\t1\t-\t-\t~/Library/Rocket/rocket.db\t\nR\tc.txt\t1\t0\t0\t\tb.txt\n")
+	if len(ch) != 4 || !ch[2].Binary() || !ch[2].Staged || ch[2].Linked == "" || ch[0].Binary() || !ch[2].Risky() || ch[0].Risky() || ch[3].From != "b.txt" || ch[3].Linked != "" {
 		t.Fatalf("changes: %+v", ch)
 	}
 	a := parseApps("diff\tVS Code\tmd\tcom.microsoft.VSCode\tVisual Studio Code\tcom.jetbrains.goland\tGoLand\t6\nnoapp\tLO\todt\torg.x\tnot installed\tcom.apple.TextEdit\tTextEdit\t9\nok\tLO\todm\tx\tX\tx\tX\t10\n")
@@ -308,7 +308,7 @@ func TestChangesScreen(t *testing.T) {
 	m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
 	m.Update(tea.WindowSizeMsg{Width: 110, Height: 44})
 	m.openChanges()
-	m.Update(changesMsg{list: parseChanges("M\tbin/dot\t0\t3\t1\t\n?\tnew.txt\t0\t5\t0\t\nM\tmac/Rocket/rocket.db\t0\t-\t-\t~/Library/Rocket/rocket.db\n")})
+	m.Update(changesMsg{list: parseChanges("M\tbin/dot\t0\t3\t1\t\t\n?\tnew.txt\t0\t5\t0\t\t\nM\tmac/Rocket/rocket.db\t0\t-\t-\t~/Library/Rocket/rocket.db\t\n")})
 	show(t, "changes", m.View())
 
 	// enter with nothing ticked commits the highlighted file; esc leaves no tick behind
@@ -341,7 +341,7 @@ func TestChangesScreen(t *testing.T) {
 
 	// discard: refused for new files, confirmed with y otherwise
 	m.openChanges()
-	m.Update(changesMsg{list: parseChanges("?\tnew.txt\t0\t5\t0\t\nM\tbin/dot\t0\t3\t1\t\n")})
+	m.Update(changesMsg{list: parseChanges("?\tnew.txt\t0\t5\t0\t\t\nM\tbin/dot\t0\t3\t1\t\t\n")})
 	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
 	if m.changes.confirm || m.flash == "" {
 		t.Fatalf("a new file cannot be reverted")
@@ -399,4 +399,36 @@ func TestEveryExtensionHasHelp(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no extensions parsed")
 	}
+}
+
+func TestChangesGuards(t *testing.T) {
+	m := newModel(Engine{Path: "/nonexistent", DryRun: true}, "")
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 44})
+	m.openChanges()
+	m.Update(changesMsg{list: parseChanges("A\tnew-staged.txt\t1\t2\t0\t\t\n" +
+		"R\tc.txt\t1\t0\t0\t\tb.txt\n" +
+		"M\tmac/Rocket/rocket.db\t0\t-\t-\t~/Library/Rocket/rocket.db\t\n" +
+		"M\tbin/dot\t0\t3\t1\t\t\n")})
+	press := func(r rune) { m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}) }
+	for i, want := range []string{"stage", "git mv c.txt b.txt", "dot changes discard mac/Rocket/rocket.db --force"} {
+		m.flash = ""
+		m.changes.cursor = i
+		press('d')
+		if m.changes.confirm || m.run != nil || !strings.Contains(m.flash, want) {
+			t.Fatalf("row %d: d must be refused with %q, got confirm=%v flash=%q", i, want, m.changes.confirm, m.flash)
+		}
+	}
+	// a binary an app rewrites is never committed from here, and the tick enter added is undone
+	m.flash = ""
+	m.changes.cursor = 2
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.changes.asking || len(m.changes.chosen()) != 0 || !strings.Contains(m.flash, "--force") {
+		t.Fatalf("committing the live binary must be refused: asking=%v chosen=%v flash=%q", m.changes.asking, m.changes.chosen(), m.flash)
+	}
+	m.changes.cursor = 3
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if !m.changes.asking {
+		t.Fatalf("an ordinary file must still be committable")
+	}
+	show(t, "changes-guards", m.View())
 }

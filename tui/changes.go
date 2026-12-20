@@ -14,16 +14,22 @@ type Change struct {
 	Staged       bool
 	Add, Del     string // "-" for binary files
 	Linked       string // where an app reads this repo file from, if it is a symlink target
+	From         string // original path of a rename
 }
 
 func (c Change) Binary() bool { return c.Add == "-" }
 
+// Risky is a binary that an app rewrites by itself: it cannot be reviewed and
+// replacing it under the running app corrupts it, so the TUI never commits or
+// reverts it (the CLI needs --force).
+func (c Change) Risky() bool { return c.Binary() && c.Linked != "" }
+
 func parseChanges(out string) []Change {
 	var list []Change
 	for _, line := range strings.Split(out, "\n") {
-		f := strings.SplitN(line, "\t", 6)
-		if len(f) == 6 {
-			list = append(list, Change{f[0], f[1], f[2] == "1", f[3], f[4], f[5]})
+		f := strings.SplitN(line, "\t", 7)
+		if len(f) == 7 {
+			list = append(list, Change{f[0], f[1], f[2] == "1", f[3], f[4], f[5], f[6]})
 		}
 	}
 	return list
@@ -150,14 +156,34 @@ func (m *model) changesKey(k tea.KeyMsg) tea.Cmd {
 			s.autoTick = s.list[s.cursor].Path
 			s.selected[s.autoTick] = true
 		}
+		for _, c := range s.list {
+			if s.selected[c.Path] && c.Risky() {
+				m.flash = c.Path + " es un binario que usa una app (" + c.Linked + "): no se commitea desde aquí. Si de verdad quieres, usa: dot changes commit -m … " + c.Path + " --force"
+				if s.autoTick != "" {
+					delete(s.selected, s.autoTick)
+					s.autoTick = ""
+				}
+				return nil
+			}
+		}
 		s.asking = true
 		return s.input.Focus()
 	case "d":
 		if n == 0 {
 			return nil
 		}
-		if s.list[s.cursor].Status == "?" {
+		switch c := s.list[s.cursor]; {
+		case c.Status == "?":
 			m.flash = "Es un archivo nuevo: no hay nada que revertir (bórralo a mano si no lo quieres)."
+			return nil
+		case c.Status == "A":
+			m.flash = "Es un archivo nuevo en stage: no hay nada que revertir (sácalo del stage con git restore --staged " + c.Path + ")."
+			return nil
+		case c.Status == "R":
+			m.flash = "Es un renombrado desde " + c.From + ": deshazlo con git mv " + c.Path + " " + c.From + "."
+			return nil
+		case c.Risky():
+			m.flash = c.Path + " es un binario que usa una app (" + c.Linked + "): reemplazarlo con la app abierta lo corrompe. Si de verdad quieres, usa: dot changes discard " + c.Path + " --force"
 			return nil
 		}
 		s.confirm = true
@@ -200,6 +226,9 @@ func (m *model) viewChanges() string {
 			size = sDim.Render("binario")
 		}
 		path := c.Path
+		if c.From != "" {
+			path = c.From + " → " + c.Path
+		}
 		if i == s.cursor {
 			path = sSelected.Render(path)
 		}
@@ -237,6 +266,9 @@ func (m *model) viewChanges() string {
 // changePanel explains the highlighted change and what can be done with it.
 func changePanel(c Change) string {
 	text := fmt.Sprintf("%s: %s.", c.Path, statusLabel[c.Status])
+	if c.From != "" {
+		text = fmt.Sprintf("%s: renombrado desde %s. Se commitea junto con el nombre viejo.", c.Path, c.From)
+	}
 	if c.Staged {
 		text += " Ya está en stage."
 	}
@@ -250,6 +282,9 @@ func changePanel(c Change) string {
 	}
 	if c.Linked != "" {
 		text += "\nEste archivo del repo es el archivo vivo de " + c.Linked + " (un symlink): la app que lo usa lo reescribe sola, por eso vuelve a aparecer modificado. Decide si de verdad debe estar versionado."
+	}
+	if c.Risky() {
+		text += " Por seguridad la TUI no lo commitea ni lo descarta."
 	}
 	return text
 }

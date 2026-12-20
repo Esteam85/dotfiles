@@ -262,6 +262,37 @@ C commit -m "feat: add c-new" c-new.txt >/dev/null
 [[ "$("${G[@]}" -C "$D" log -1 --format=%s)" == "feat: add c-new" ]] || fail "changes: commit not made"
 [[ "$("${G[@]}" -C "$D" show --name-only --format= HEAD)" == c-new.txt ]] || fail "changes: commit took staged files it was not asked for"
 if C discard c-new.txt >/dev/null 2>&1; then fail "changes: discarded a file that is already committed and clean"; fi
+# a staged rename must commit as a rename: the old path leaves HEAD in the same commit
+"${G[@]}" -C "$D" mv c-new.txt c-moved.txt
+grep -q $'^R\tc-moved.txt\t1\t.*\tc-new.txt$' <<<"$(C --porcelain)" || fail "changes: rename not reported with its original path"
+if C discard c-moved.txt >/dev/null 2>&1; then fail "changes: discard accepted a renamed file"; fi
+C commit -m "chore: rename c-new" c-moved.txt >/dev/null
+grep -qx c-new.txt <<<"$("${G[@]}" -C "$D" ls-tree HEAD --name-only)" && fail "changes: rename left the old path in HEAD"
+grep -qx c-moved.txt <<<"$("${G[@]}" -C "$D" ls-tree HEAD --name-only)" || fail "changes: rename did not add the new path"
+# only the README.md staged earlier on purpose may remain: no dangling deletion of the old name
+[[ "$("${G[@]}" -C "$D" diff --cached --name-only)" == README.md ]] || fail "changes: rename left a staged change behind"
+patches() { { compgen -G "$HOME/.local/state/dotfiles/discarded/*.patch" || true; } | wc -l | tr -d ' '; }
+# a new staged file has nothing in HEAD to go back to: refuse before saving any patch
+echo "n" >"$D/a-new.txt"; "${G[@]}" -C "$D" add a-new.txt
+n0="$(patches)"
+if C discard a-new.txt >/dev/null 2>&1; then fail "changes: discard accepted a new staged file"; fi
+[[ "$(patches)" == "$n0" ]] || fail "changes: a refused discard still saved a patch"
+"${G[@]}" -C "$D" reset -q a-new.txt; rm -f "$D/a-new.txt"
+# a binary that an app rewrites by itself needs --force, for both commit and discard
+printf 'changed-by-the-app' >>"$D/mac/Rocket/rocket.db"
+grep -q $'^M\tmac/Rocket/rocket.db\t0\t-\t-\t' <<<"$(C --porcelain)" || fail "changes: live binary not reported as binary"
+n0="$(patches)"
+if C commit -m "chore: db" mac/Rocket/rocket.db >/dev/null 2>&1; then fail "changes: committed a live binary without --force"; fi
+if C discard mac/Rocket/rocket.db >/dev/null 2>&1; then fail "changes: discarded a live binary without --force"; fi
+[[ "$(patches)" == "$n0" ]] || fail "changes: a refused discard of the live binary saved a patch"
+C discard mac/Rocket/rocket.db --force >/dev/null
+[[ "$(patches)" == "$((n0 + 1))" ]] || fail "changes: forced discard saved no patch"
+"${G[@]}" -C "$D" diff --quiet -- mac/Rocket/rocket.db || fail "changes: forced discard did not restore the binary"
+# same file name in two folders, discarded in the same second: two patches, none overwritten
+echo "# t1" >>"$D/profiles/personal/links.txt"; echo "# t2" >>"$D/profiles/work/links.txt"
+n0="$(patches)"
+C discard profiles/personal/links.txt >/dev/null; C discard profiles/work/links.txt >/dev/null
+[[ "$(patches)" == "$((n0 + 2))" ]] || fail "changes: patches of same-named files overwrote each other"
 echo "scratch" >"$D/c-scratch.txt"
 if C discard c-scratch.txt >/dev/null 2>&1; then fail "changes: discarded an untracked file"; fi
 C --dry-run discard README.md >/dev/null

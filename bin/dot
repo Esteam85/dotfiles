@@ -42,6 +42,7 @@ ${C_BOLD}Usage${C_RESET}
   dot changes commit -m "msg" <path>...
                              Commit only those paths (signed, Conventional Commits hook runs)
   dot changes discard <path> Revert a tracked file; its diff is saved first
+                             (binaries that an app rewrites by itself need --force)
   dot apps [--porcelain]     Default app per file extension: which ones differ from the repo
   dot apps keep <ext>...|--all
                              Declare this Mac's apps instead (apply the repo's: dot install apps)

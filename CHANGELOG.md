@@ -11,6 +11,19 @@ Conventional Commits by `dot release`.
 
 
 
+
+## [v1.6.0](https://github.com/Esteam85/dotfiles/compare/v1.5.0...HEAD) (2026-12-20)
+
+### Features
+
+* **tui:** explain each macOS setting in the Ajustes screen
+([71ebe8b](https://github.com/Esteam85/dotfiles/commit/71ebe8b430b2c3ac302c5187224b7d050322faec))
+
+### Fixes
+
+* **macos:** describe the fnState setting by what it does
+([cfd647a](https://github.com/Esteam85/dotfiles/commit/cfd647a005c1d3df41c6c8f08831d0565765e00b))
+
 ## [v1.5.0](https://github.com/Esteam85/dotfiles/compare/v1.4.0...HEAD) (2026-12-20)
 
 ### Features

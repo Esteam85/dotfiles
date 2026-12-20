@@ -47,8 +47,8 @@ var profileHelp = map[string]string{
 }
 
 const (
-	driftHelp = "Cada fila es algo instalado aquí que el repo no declara. Márcalo con espacio y pulsa enter para anotarlo en el Brewfile (brew/cask) o en extensions.txt (VS Code); así tus otros Macs también lo tendrán. Lo que no marques se queda como está."
-	driftKeys = "brew = programa de terminal · cask = app con interfaz · vscode = extensión. «i» instala lo que el repo tiene y aquí falta."
+	driftHelp = "Cada fila es algo instalado aquí que el repo no declara. Márcalo con espacio y enter para anotarlo en el Brewfile (o en extensions.txt si es de VS Code): así tus otros Macs también lo tendrán."
+	driftKeys = "brew = programa de terminal · cask = app · vscode = extensión · «i» instala lo que el repo tiene y aquí falta."
 )
 
 func backupsHelp(kind string) string {
@@ -89,6 +89,15 @@ func settingPanel(it Setting) string {
 	}
 	return text + "\nEste Mac: " + it.Current + " · repo: " + it.Want +
 		". «a» aplica el del repo (todos los ajustes distintos) · «m» conserva el tuyo y lo declara en mac/defaults.txt."
+}
+
+// helpHeight is the number of lines helpBox takes, so lists can leave room for it.
+func (m *model) helpHeight(text string) int {
+	if text == "" {
+		return 0
+	}
+	w := max(min(m.w-8, 100), 30)
+	return lipgloss.Height(sPanel.Width(w).Render(sAccent.Render("ℹ ")+sDim.Render(text))) + 1
 }
 
 // helpBox renders an explanation panel under `body`. It hides itself when it

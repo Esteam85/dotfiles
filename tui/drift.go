@@ -157,7 +157,7 @@ func (m *model) viewDrift() string {
 	if len(d.extras) == 0 {
 		b.WriteString(sOK.Render("  ✓ nada: el repo describe todo lo que instalaste") + "\n")
 	}
-	maxRows := max(m.h-22, 5)
+	maxRows := max(m.h-22-m.helpHeight(driftHelp+"\n"+driftKeys), 4)
 	start := max(0, min(d.cursor-maxRows/2, len(d.extras)-maxRows))
 	for i := start; i < len(d.extras) && i < start+maxRows; i++ {
 		it := d.extras[i]

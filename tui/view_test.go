@@ -211,3 +211,39 @@ func TestEverySettingHasHelp(t *testing.T) {
 		t.Fatal("no settings parsed")
 	}
 }
+
+// With long lists the info panel must still fit: the list shrinks, not the panel.
+func TestHelpPanelFitsLongLists(t *testing.T) {
+	var settings, backups, extras strings.Builder
+	for i := 0; i < 17; i++ {
+		settings.WriteString("diff\tGroup" + string(rune('A'+i/4)) + "\tSetting\t1\t2\tKeyRepeat\t1\n")
+	}
+	for i := 0; i < 30; i++ {
+		backups.WriteString("file\t20261205150909\t/h/.f" + string(rune('a'+i%26)) + ".backup.20261205150909\t/h/.f\n")
+		extras.WriteString("extra brew pkg" + string(rune('a'+i%26)) + "\n")
+	}
+	for _, h := range []int{32, 36, 44} {
+		m := newModel(Engine{Path: "/nonexistent"}, "")
+		m.Update(tea.WindowSizeMsg{Width: 120, Height: h})
+		m.openMacos()
+		m.Update(macosMsg{list: parseSettings(settings.String())})
+		m.openBackups()
+		m.Update(backupsMsg{list: parseBackups(backups.String())})
+		m.openDrift()
+		m.Update(driftMsg{items: parseDrift(extras.String())})
+		for name, open := range map[string]func(){
+			"macos":   func() { m.screen = screenMacos },
+			"backups": func() { m.screen = screenBackups },
+			"drift":   func() { m.screen = screenDrift },
+		} {
+			open()
+			v := m.View()
+			if !strings.Contains(v, "ℹ") {
+				t.Errorf("%s at height %d: info panel is hidden", name, h)
+			}
+			if lines := strings.Count(v, "\n") + 1; lines > h {
+				t.Errorf("%s at height %d: view has %d lines", name, h, lines)
+			}
+		}
+	}
+}

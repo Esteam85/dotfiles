@@ -187,7 +187,13 @@ secrets_status() {
   step "Secrets: $provider (profile $(dotfiles_profile))"
   if has "$(provider_cli "$provider")"; then ok "$(provider_cli "$provider") installed"; else warn "$(provider_cli "$provider") not installed"; fi
   while IFS=$'\t' read -r item dest; do
-    if [[ -f "$dest" ]]; then ok "${dest/#$HOME/~}  ($item)"; else warn "${dest/#$HOME/~} missing  ($item)"; fi
+    if [[ -f "$dest" ]]; then
+      ok "${dest/#$HOME/~}  ($item)"
+    elif [[ "$dest" == *.local ]]; then
+      info "${dest/#$HOME/~} not present (optional; dot secrets pull if you keep one)"
+    else
+      warn "${dest/#$HOME/~} missing  ($item)"
+    fi
   done < <(secrets_list)
   info "dot secrets pull: restore from $provider · dot secrets push: save this Mac's files"
 }
